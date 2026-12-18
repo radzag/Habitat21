@@ -47,7 +47,7 @@ function plinth(g){
       if(i%4===0){
         g.cyl(M.black,0,0,.009,.028,.007,'z',14)
         screw(g,0,0,.014,.017,M.nickel)
-        g.box(M.mustard,.105,0,.001,.038,.014,.003)
+        g.box(M.mustard,.105,0,-.0056,.038,.014,.0012)
       }else{
         for(let j=-1;j<2;j++)g.box(M.black,.009,.027*j,.006,.062,.015,.006,.002)
       }
@@ -66,12 +66,12 @@ function plinth(g){
   for(const k of both)g.at(0,.201,.589*k,[0,k===1?0:PI,0],()=>{
     g.box(M.ivory,0,0,0,.491,.154,.064,.016)
     g.box(M.charcoal,0,0,.035,.462,.132,.013,.005)
-    g.text(M.white,-.041,.008,.044,.282,.088,'P – 07   /   LAGUNA','black')
+    g.text(M.white,-.041,.008,.0425,.282,.088,'P – 07   /   LAGUNA','black')
     g.box(M.charcoal,-.021,.096,.041,.341,.036,.083,.01)
     g.box(M.stripCold,-.022,.076,.064,.262,.011,.026,.004)
     g.light(-.022,.06,.082,[.53,.975,.876],.0032,.041)
     for(let j=0;j<5;j++)lampDot(g,.139+.016*j,.008,.044,j===2?M.ledAmber:M.ledGreen,.0047)
-    fasten(g,.478,.133,.045,.006)
+    fasten(g,.478,.133,.042,.006)
   })
   g.cyl(M.navy,0,2.564,0,.527,.211,'y',64,.442)
   g.cyl(M.bone,0,2.678,0,.457,.043,'y',64)
@@ -102,7 +102,7 @@ function manifold(g,k) {
       g.box(M.putty,0,0,.052,.207,.332,.026,.008)
       fasten(g,.205,.324,.067)
       g.text(M.white,0,.116,.067,.141,.032,'REGULATOR','red')
-      for(let j=0;j<6;j++)lampDot(g,-.055+.022*j,.061,.069,j<4?M.ledGreen:M.unlit)
+      for(let j=0;j<6;j++)lampDot(g,-.055+.022*j,.061,.066,j<4?M.ledGreen:M.unlit)
       knob(g,-.048,-.008,.066,.029)
       toggle(g,.045,-.012,.067,M.vermilion)
       louvres(g,M.ash,.005,-.098,.072,.118,.053,5)
@@ -133,8 +133,8 @@ function scale(g){
       }
     })
     g.at(0,1.94,0,[0,side+.817,0],()=>{
-      g.text(M.white,0,0,.489,.108,.043,'07  /  L','sage')
-      g.text(M.white,0,-.036,.488,.087,.019,'M  •  21','black')
+      g.text(M.white,0,0,.4875,.108,.043,'07  /  L','sage')
+      g.text(M.white,0,-.036,.4875,.087,.019,'M  •  21','black')
     })
   }
 }
@@ -151,7 +151,7 @@ export function vat(g,z){
     g.optical(()=>{
       const body=M.clearGlass(.486,0x33e9d8,.84)
       g.cyl(body,0,1.376,0,.486,1.829,'y',112,.486,true)
-      g.torus(M.clearGlass(.022),0,2.172,0,.473,.009,'y',96,8)
+      g.torus(M.clearGlass(.022),0,2.172,0,.4775,.009,'y',96,8)
       g.torus(M.clearGlass(.022),0,.543,0,.48,.006,'y',96,8)
     })
     g.section('Wstężnica • cztery okazy',()=>colony(g),{colony:true})

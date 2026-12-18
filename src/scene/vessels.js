@@ -1,4 +1,4 @@
-import {PI,H,TAU} from './forge.js'
+import {PI,H,TAU,V} from './forge.js'
 import {both,fasten,screw} from './metal.js'
 import {lampDot,knob} from './instruments.js'
 import * as M from './materials.js'
@@ -7,6 +7,53 @@ const porcelain=M.mat(0xdddcca,.19,.09)
 const stand=M.mat(0x2d3e40,.24,.521)
 const plate=M.mat(0xb7bdad,.143,.86,M.METAL)
 
+// A tangent plane leaves a visible gap at the ends of small labels. Print
+// the ink on a strip following the curvature and slope of the actual vessel.
+function mark(g,m,r,y,w,h,angle,text,style='ink',slope=0){
+  const art=text?g.sign(text,style,w/h):null
+  const cols=Math.max(2,Math.ceil(w/r*6))
+  g.grid(m,cols,1,(u,v)=>{
+    const a=angle+(u-.5)*w/r,dy=(v-.5)*h
+    const d=r+.00068-slope*dy
+    const x=Math.sin(a),z=Math.cos(a)
+    return [V(x*d,y+dy,z*d),V(x,slope,z).normalize()]
+  },art)
+}
+
+// Integrate truncated cones along the measured inner profile. In particular
+// the graduation spacing must increase toward the neck of a conical flask.
+export function volumeAt(profile,wall,height){
+  let volume=0
+  for(let i=1;i<profile.length;i++){
+    const [a,y]=profile[i-1],[b,z]=profile[i]
+    const dz=Math.min(height,z)-y
+    if(y>=height)break
+    if(z<=y)continue
+    const p=Math.max(0,a-wall),q=Math.max(0,a+(b-a)*dz/(z-y)-wall)
+    volume+=PI*dz*(p*p+p*q+q*q)/3
+  }
+  return volume*1e6
+}
+function scale(g,profile,wall,r,h,neck,cone){
+  const until=cone?h*.632:h-.022
+  const max=volumeAt(profile,wall,until)
+  const interval=[25,50,100,200,250,500,1000,2000].find(n=>n*5>=max)??2000
+  const slope=cone?(r*.987-neck*1.164)/(h*.654-.033):0
+  for(let i=1;interval*i/4<max;i++){
+    const amount=interval*i/4
+    let lo=0,hi=until
+    for(let k=0;k<15;k++){
+      const mid=(lo+hi)/2
+      if(volumeAt(profile,wall,mid)<amount)lo=mid
+      else hi=mid
+    }
+    if(hi<(cone?.039:.014))continue
+    const d=cone?r*.987-(hi-.033)*slope:r
+    const major=i%4===0
+    mark(g,graduations,d,hi,major?.024:i%2?.009:.016,major?.0018:.0012,-.32,null,'ink',slope)
+    if(major)mark(g,M.enamel,d,hi,.022,.009,-.32-.027/d,String(amount),'sage',slope)
+  }
+}
 // Profiles are pairs of radius and height. Cut the profile at the chosen
 // level so conical flasks and curved bulbs contain a flat liquid surface.
 function solution(g,profile,level,m,sides,wall){
@@ -34,8 +81,8 @@ function tube(g,fluid,h,r,cap,n){
     g.cyl(cap,0,h+.006,0,r+.001,.011,'y',16)
     g.cyl(M.bone,0,h+.013,0,r*.746,.003,'y',12)
   }
-  for(let j=0;j<5;j++)g.box(graduations,.002,.048+j*.014,r+.00032,j%2?.005:.011,.001,.00043)
-  g.at(0,h*.868,0,[0,.06,0],()=>g.text(M.white,0,0,r+.0004,.018,.012,String(n).padStart(2,'0'),'black'))
+  for(let j=0;j<5;j++)mark(g,graduations,r,.048+j*.014,j%2?.005:.011,.001,.12)
+  mark(g,M.white,r,h*.868,.018,.012,.06,String(n).padStart(2,'0'),'black')
 }
 
 export function tubeRack(g,x,y,z,angle,index,palette,cols=6,rows=2){
@@ -70,7 +117,7 @@ export function tubeRack(g,x,y,z,angle,index,palette,cols=6,rows=2){
   })
 }
 
-export function flask(g,x,y,z,r,h,fluid,type='cone',fraction=.51,cap=null,angle=0) {
+export function flask(g,x,y,z,r,h,fluid,type='cone',fraction=.51,cap=null,angle=0,id='B–21') {
   g.at(x,y,z,[0,angle,0],()=>{
     const wall=Math.min(.004,r*.048),neck=type==='beaker'?r:r*(type==='bulb'?.246:.321)
     const profile=[[.0001,0]]
@@ -101,35 +148,14 @@ export function flask(g,x,y,z,r,h,fluid,type='cone',fraction=.51,cap=null,angle=
     }
     if(type==='bulb'){
       g.torus(M.nickel,0,h-.027,0,neck,.0033,'y',22,5)
-      g.text(M.parchment,0,h-.056,neck+.001,.032,.029,'P7','print')
+      mark(g,M.parchment,neck,h-.056,.032,.023,.24,'P7','print')
       return
     }
-    g.at(0,0,0,[0,-.372,0],()=>{
-      const count=type==='beaker'?14:10
-      const step=type==='beaker'?h*.059:(h*.654-.033)/count
-      const slope=type==='beaker'?0:(r*.987-neck*1.164)/(h*.654-.033)
-      const radius=yy=>type==='beaker'?r:r*.987-(yy-.033)*slope
-      for(let i=0;i<count;i++){
-        const yy=.038+step*i
-        const d=radius(yy)
-        g.at(0,yy,d+.0008,[-Math.atan(slope),0,0],()=>{
-          const w=i%2?.012:.023
-          g.box(graduations,0,0,0,w,.0018,.001)
-          if(i%4===0)g.text(M.white,.002,.009,.00027,.021,.011,String((i/4+1)*100),'sage')
-        })
-      }
-    })
-    g.at(0,0,0,[0,.284,0],()=>{
-      const yy=h*.414
-      let d=r,slope=0
-      if(type==='cone'){
-        slope=(r*.987-neck*1.164)/(h*.654-.033)
-        d=r*.987-(yy-.033)*slope
-      }
-      g.at(0,yy,d+.0021,[-Math.atan(slope),0,0],()=>{
-        g.text(M.parchment,0,0,0,r*.594,.021,type==='cone'?'21 / B':'21 / C','ink')
-      })
-    })
+    const cone=type==='cone'
+    scale(g,profile,wall,r,h,neck,cone)
+    const yy=h*.414,slope=cone?(r*.987-neck*1.164)/(h*.654-.033):0
+    const d=cone?r*.987-(yy-.033)*slope:r
+    mark(g,M.parchment,d,yy,r*.648,.021,.395,id,'ink',slope)
   })
 }
 
@@ -143,8 +169,8 @@ export function bottle(g,x,y,z,r,h,id,cap=M.red){
     g.cyl(M.black,0,h*.859,0,r*.511,.006,'y',16)
     g.cyl(M.ash,0,h*.81,0,.617*r,.005,'y',16)
     g.cyl(M.parchment,0,h*.402,0,r+.00072,h*.433,'y',20,r+.00072,true)
-    g.text(M.white,0,h*.466,r+.002,r*1.197,h*.119,'R – '+id,id%3===2?'red':'black')
-    for(let i=0;i<4;i++)g.box(M.slate,0,h*(.352-.028*i),r+.0023,r*(i===3?.475:.839),.0014,.00046)
+    mark(g,M.white,r+.00072,h*.466,r*1.197,h*.119,0,'R – '+id,id%3===2?'red':'black')
+    for(let i=0;i<4;i++)mark(g,M.slate,r+.00072,h*(.352-.028*i),r*(i===3?.475:.839),.0014,0)
   })
 }
 
@@ -159,11 +185,11 @@ export function apparatus(g,x,y,z){
     g.box(M.gunmetal,0,.032,.117,.274,.038,.019,.005)
     knob(g,.086,.036,.128,.014)
     lampDot(g,-.086,.034,.127,M.ledAmber,.005)
-    g.text(M.white,-.015,.034,.129,.066,.016,'A — 04','black')
+    g.text(M.white,-.015,.034,.1275,.066,.016,'A — 04','black')
     const px=-.139
-    g.cyl(M.bright,px,.387,-.062,.009,.69,'y',12)
+    g.cyl(M.bright,px,.351,-.062,.009,.617,'y',12)
     g.cyl(M.brass,px,.077,-.062,.022,.054,'y',12)
-    g.cyl(M.black,px,.724,-.062,.012,.028,'y',10)
+    g.cyl(M.black,px,.653,-.062,.012,.028,'y',10)
     for(const yy of [.358,.524]){
       g.box(M.gunmetal,px,yy,-.062,.046,.048,.045,.007)
       g.cyl(M.brass,px,yy,-.033,.011,.026,'z',9)
@@ -171,7 +197,9 @@ export function apparatus(g,x,y,z){
       g.cyl(M.black,px-.052,yy,-.062,.017,.017,'x',12)
     }
     g.rod(M.bright,[px,.358,-.062],[.021,.358,-.02],.0068,12)
-    g.torus(M.darkBronze,.021,.358,.013,.029,.0064,'y',24,6)
+    g.torus(M.darkBronze,.021,.358,.013,.033,.0064,'y',24,6)
+    g.rod(M.bright,[px,.524,-.062],[.024,.524,-.002],.0053,10)
+    g.torus(M.brass,.024,.524,.013,.013,.004,'y',18,6)
     flask(g,.021,.106,.013,.111,.318,M.honey,'bulb',.472,M.bone,.259)
     // Tubing with ferrules and a glass coil. End in a second receiver.
     const tube=M.clearGlass(.009)
@@ -187,7 +215,7 @@ export function apparatus(g,x,y,z){
       g.cyl(M.nickel,x,y,z,.014,.028,'y',12)
       g.cyl(M.rust,x,y+.002,z,.015,.006,'y',12)
     }
-    flask(g,.499,0,.013,.103,.273,M.honey,'cone',.31,M.black)
+    flask(g,.499,0,.013,.103,.273,M.honey,'cone',.31,M.black,0,'P7 / 02')
     g.tube(M.black,[[.159,.022,-.109],[.242,.021,-.166],[.254,.1,-.221],[.247,.2,-.234],[.247,.232,-.267],[.247,.232,-.3]],.006,22)
   })
 }

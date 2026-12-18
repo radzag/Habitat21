@@ -22,7 +22,7 @@ export function fasten(g,w,h,z,r=.007,dx=.018,dy=dx,m=M.steel){
 }
 export function handle(g,x,y,z,length,depth=.05,r=.012,m=M.nickel,vertical=false) {
   g.at(x,y,z,[0,0,vertical?H:0],()=>{
-    for(const i of both)g.cyl(M.gunmetal,i*length*.5,0,.006,r*1.68,.012,'z',10)
+    for(const i of both)g.cyl(M.gunmetal,i*length*.5,0,.002,r*1.68,.02,'z',10)
     const a=length*.5,b=Math.min(depth*.6,a*.5)
     g.tube(m,[[-a,0,0],[-a,0,depth-b],[-a+b*.29,0,depth-b*.29],[-a+b,0,depth],[a-b,0,depth],[a-b*.29,0,depth-b*.29],[a,0,depth-b],[a,0,0]],r,18,8)
   })

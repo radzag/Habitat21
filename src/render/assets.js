@@ -24,7 +24,7 @@ export async function makeTextures(g,data){
     ...['ravine','rainwood','marsh','fronds','bark','steel','enamel','fieldnotes'].map(name=>imageAsset(data[name])),inflate(data.radiance)
   ])
   const {height,width,count,objects,layers}=data.meta
-  if(g.atlas.h!==height||g.atlas.n!==count||objects!==g.count||layers!==6||baked.length!==width*height*4*layers)
+  if(g.atlas.h!==height||g.atlas.n!==count||objects!==g.count||!data.meta.photons||layers!==6||baked.length!==width*height*4*layers)
     throw Error('Oświetlenie nie pasuje do modelu. Przelicz je za pomocą tools/bake.sh.')
   const art=new CanvasTexture(graphics(g,paper))
   art.flipY=false

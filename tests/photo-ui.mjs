@@ -34,11 +34,19 @@ try{
   assert.equal((await status()).samples,0)
   await page.keyboard.up('w')
   await until(()=>window.demo.view.photo.samples>1)
+  const snapshot=()=>page.evaluate(()=>{
+    const v=window.demo.view
+    return {frozen:v.forest.frozen.time,version:v.photo.material.uniforms.uTree.value.version}
+  })
+  const before=await snapshot()
   await key('k')
   assert.equal((await status()).enabled,false)
+  await until(()=>window.demo.view.forest.frozen===null)
   await key('r')
   await key('k')
   await until(()=>window.demo.view.photo.done)
+  const after=await snapshot()
+  assert(after.version>before.version&&after.frozen>before.frozen,'Photo re-entry must use the current pose')
   await image('photoWeb')
   const download=page.waitForEvent('download')
   await key('p')

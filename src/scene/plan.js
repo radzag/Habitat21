@@ -1,9 +1,10 @@
 // All dimensions in metres. In each capsule +Y is up, -Z points toward
 // the far bulkhead. Rotations of the floor plan are multiples of 90°.
 export const LAB=-6.5, FRONT=-10.9, REAR=5.45, SIDE=2.03, CEIL=2.92, CENTER=1.316
+export const BRIDGE_POD={x:1.562,z:FRONT+.441,yaw:.218,face:.271}
 export const SUN=[-1,.55,-.71], SUN_B=[-.46,.80,-1], SUN_C=[-1,.218,-.43]
 export const START={x:.163,y:1.425,z:-7.352,yaw:.567,pitch:-.036}
-export const HALL_VIEW={x:.015,y:START.y,z:1.84,yaw:.006,pitch:-.044}
+export const HALL_VIEW={x:.015,y:START.y,z:1.26,yaw:.006,pitch:-.044}
 export const ROOMS=[],PORTS=[]
 const pose=(x,z,yaw,pitch)=>({x,y:START.y,z,yaw,pitch})
 function room(key,name,x,z,length,yaw,view) {

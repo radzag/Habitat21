@@ -6,12 +6,12 @@ import {gunzipSync} from 'node:zlib'
 import {station} from '../src/scene/station.js'
 import {forestGeometry} from '../src/scene/exterior.js'
 import {START,VIEWS,ROOMS,PORTS,BIO,TANK,REAR,LAB,HALL_VIEW,roomAt} from '../src/scene/plan.js'
-import {STRIDE,WIDTH} from '../src/scene/forge.js'
+import {Forge,STRIDE,WIDTH} from '../src/scene/forge.js'
 import {POSE_SIZE,updateColony,posedVertices} from '../src/scene/drift.js'
-import {Walk,slide,deckHeight} from '../src/walk.js'
 import {STORE,localPoint} from '../src/scene/plan.js'
 import {STAIRS,UPPER,stairLeft,stairRight} from '../src/scene/upper-plan.js'
 import {stockAt,bays,spacing} from '../src/stock.js'
+import {Walk,slide,deckHeight,walkable} from '../src/walk.js'
 import {collectParts,buildHierarchy} from '../src/render/hierarchy.js'
 
 const meta=JSON.parse(readFileSync('assets/lighting.json','utf8'))
@@ -32,11 +32,46 @@ test('Baked atlas and deterministic scene agree',()=>{
   assert.equal(meta.layers,6)
   const size=4*meta.width*meta.height
   assert.equal(raw.length,size*meta.layers)
-  for(let i=0;i<meta.layers;i++)assert(raw.subarray(i*size,(i+1)*size).some(x=>x>16),'Empty lighting layer '+i)
+  for(let i=0;i<meta.layers;i++)assert(raw.subarray(i*size,(i+1)*size).some((x,n)=>n%4!==3&&x>16),'Empty lighting layer '+i)
+  const {paths,reflections,liquids,volumes}=meta.photons
+  assert(paths>=reflections+liquids+volumes)
+  assert(reflections>0&&liquids>0&&volumes>0)
+  let zero=0,moving=0
+  for(let j=3;j<size;j+=4){
+    const x=raw[4*size+j]-128,y=raw[5*size+j]-128
+    // Reconstructing any phase must leave a positive multiplier.
+    const power=x*x+y*y
+    if(power>=153**2)assert.fail('Water harmonic exceeds mean energy')
+    if(!power)zero++
+    if(power>25)moving++
+  }
+  assert(zero>0&&moving>0)
   // Check all of the inputs, including the forest atlas and the actual
   // world positions of each irradiance sample, without overwriting a bake.
   const hash=execFileSync(process.execPath,['tools/export.mjs','--hash'],{encoding:'utf8'}).trim().split('\n').at(-1)
   assert.equal(hash,meta.hash,'Stale lighting. Rebuild the atlas with tools/bake.sh.')
+})
+test('Fine and coarse charts stay disjoint, including across every skyline transition',()=>{
+  const a=new Forge().atlas
+  const slots=[]
+  let seed=672881
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  for(let k=0;k<4100;k++){
+    const h=k%2?1:1+Math.floor(rand()**4*89)
+    const w=k%2?1:h+Math.floor(rand()**3*168)
+    const place=a.slot(w,h)
+    assert(place%WIDTH+w<=WIDTH)
+    slots.push({place,w,h})
+  }
+  const used=new Uint8Array(WIDTH*a.h)
+  let total=0
+  for(const {place,w,h} of slots)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const index=place+y*WIDTH+x
+    if(index>=used.length||used[index])assert.fail('Overlapping chart at '+index)
+    used[index]=1;total++
+  }
+  assert.equal(total,a.n)
+  assert.throws(()=>a.reserve(WIDTH+1,2))
 })
 test('Instrument labels fit in their atlas without sharing pixels',()=>{
   const end=new Uint16Array(32)
@@ -77,9 +112,7 @@ test('Interior triangles, forest attributes and texture addresses are valid',()=
 test('All starting points and hatch approaches are navigable',()=>{
   for(const pose of [START,HALL_VIEW,...VIEWS]){
     const p={...pose}
-    slide(p,0,0,base.obstacles)
-    assert.equal(p.x,pose.x)
-    assert.equal(p.z,pose.z)
+    assert(walkable(p.x,p.z,base.obstacles))
     assert(ROOMS[roomAt(p.x,p.z)])
   }
   for(const hatch of [LAB,0]){
@@ -195,10 +228,7 @@ test('Fast diagonal movement cannot tunnel through hull or furnishings',()=>{
   for(let i=0;i<410;i++){
     slide(p,2.38*Math.cos(1.71*i),2.88*Math.sin(1.249*i),base.obstacles)
     assert(roomAt(p.x,p.z)>=0,'Outside the habitat '+JSON.stringify(p))
-    for(const [a,b,c,d,pad=0] of base.obstacles){
-      const dx=Math.max(0,a-p.x,p.x-c),dz=Math.max(0,b-p.z,p.z-d)
-      if(Math.hypot(dx,dz)<.217+pad)assert.fail('Collision at '+JSON.stringify(p))
-    }
+    if(!walkable(p.x,p.z,base.obstacles))assert.fail('Collision at '+JSON.stringify(p))
   }
   }
 })

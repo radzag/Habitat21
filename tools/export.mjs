@@ -2,7 +2,7 @@ import {station} from '../src/scene/station.js'
 import {forestGeometry} from '../src/scene/exterior.js'
 import sharp from 'sharp'
 import {STRIDE,WIDTH} from '../src/scene/forge.js'
-import {SUN,SUN_B,SUN_C,BIO,inRoom} from '../src/scene/plan.js'
+import {SUN,SUN_B,SUN_C,BIO,CEIL,inRoom} from '../src/scene/plan.js'
 import {mkdirSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs'
 import {BULB,LED,CRT,LIQUID,SPECIMEN,FIBER} from '../src/scene/materials.js'
 import {createHash} from 'node:crypto'
@@ -22,7 +22,7 @@ for(const b of parts){
     const metal=v[s+10],type=v[s+11]
     const emitter=type===LIQUID||type===SPECIMEN||type===FIBER
     const id=idx/3*7
-    colors[id+6]=emitter?1:inRoom(BIO,v[s],v[s+2])?2:0
+    colors[id+6]=emitter?1:v[s+1]<=CEIL&&inRoom(BIO,v[s],v[s+2])?2:0
     for(let j=0;j<3;j++){
       triangles[idx+j]=base+b.indices[i+j]
       const a=v[s+6+j]**2.2
@@ -34,8 +34,12 @@ for(const b of parts){
   base+=b.n
 }
 const {h,n,samples}=g.atlas
+const fine=new Uint8Array(WIDTH*h)
+for(const [start,w,y] of g.atlas.fine){
+  for(let i=0;i<y;i++)fine.fill(1,start+i*WIDTH,start+i*WIDTH+w)
+}
 const lights=g.lights.map(lamp=>{
-  if(lamp[7]===0&&inRoom(BIO,lamp[0],lamp[2]))lamp[7]=2
+  if(lamp[7]===0&&lamp[1]<=CEIL&&inRoom(BIO,lamp[0],lamp[2]))lamp[7]=2
   return lamp
 })
 const digest=createHash('sha256')
@@ -43,7 +47,37 @@ console.log(nv+' vertices, '+nt+' triangles, '+n+' samples, '+g.lights.length+' 
 let fd=verifyOnly?null:openSync('.work/world.bin','w')
 for(const data of [
   new Uint32Array([WIDTH*h,nv,nt,g.lights.length]),new Float32Array([...SUN,...SUN_B,...SUN_C]),
-  vertices,triangles,colors,new Float32Array(lights.flat()),samples.subarray(0,WIDTH*h*6)
+  vertices,triangles,colors,new Float32Array(lights.flat()),samples.subarray(0,WIDTH*h*6),fine
+]){if(!verifyOnly)writeSync(fd,data);digest.update(data)}
+if(!verifyOnly)closeSync(fd)
+// Separate optical paths can intersect a liquid interface or a clear shell
+// without turning the same shell into an opaque blocker in the diffuse pass.
+const optical=g.parts.filter(b=>b.flags.vessel)
+const panes=g.parts.filter(b=>b.flags.glass&&!b.flags.vessel)
+const surfaces=new Float32Array(nv*8)
+let k=0
+for(const p of parts){
+  const v=p.vertices
+  for(let i=0;i<p.n*STRIDE;i+=STRIDE){
+    for(const j of [3,4,5,16,17,9,10,11])surfaces[k++]=v[i+j]
+  }
+}
+const glass=[],glassIds=[],windows=[]
+for(const p of optical){
+  const base=glass.length/11,v=p.vertices
+  for(let i=0;i<p.n*STRIDE;i+=STRIDE){
+    for(const j of [0,1,2,3,4,5,6,7,8,10,12])glass.push(v[i+j])
+  }
+  for(const id of p.indices)glassIds.push(base+id)
+}
+for(const p of panes){
+  if(p.n!==4)throw Error('Provide the aperture of the new window for the photon pass')
+  for(const id of [0,1,3])windows.push(...p.vertices.subarray(id*STRIDE,id*STRIDE+3))
+}
+fd=verifyOnly?null:openSync('.work/optics.bin','w')
+for(const data of [
+  new Uint32Array([WIDTH,glass.length/11,glassIds.length/3,panes.length]),
+  surfaces,new Float32Array(glass),new Uint32Array(glassIds),new Float32Array(windows)
 ]){if(!verifyOnly)writeSync(fd,data);digest.update(data)}
 if(!verifyOnly)closeSync(fd)
 // A second acceleration structure lets the baker look beyond a window.

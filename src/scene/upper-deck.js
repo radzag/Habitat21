@@ -34,14 +34,16 @@ function stairs(g){
     g.block(a,(z0+z1)/2,RAIL,run)
   }
   fault(g,x,z1,w)
-  g.at(x,.117,z0-.027,[0,PI,0],()=>{
+  g.at(x,.132,z0-.012,[0,PI,0],()=>{
+    g.box(M.steel,0,-.013,-.024,.57,.204,.023)
     g.box(M.bone,0,0,0,.62,.125,.031,.012)
-    g.text(M.white,0,0,.018,.48,.065,'02  /  POKŁAD GÓRNY','black')
+    g.text(M.white,0,0,.017,.48,.065,'02  /  POKŁAD GÓRNY','black')
     screw(g,-.275,0,.02,.012,M.nickel)
     screw(g,.275,0,.02,.012,M.nickel)
   })
   for(let i=0;i<3;i++){
     const y=.32+i*.79,z=z0+(y/UPPER.y)*run
+    g.box(M.gunmetal,stairLeft+.026,y-.015,z,.042,.241,.084,.007)
     g.box(M.lamp,stairLeft+.046,y+.09,z,.024,.044,.08,.008)
     g.light(stairLeft+.14,y+.14,z-.05,[1,.65,.3],.09,.067)
   }
@@ -81,8 +83,9 @@ function quarters(g){
       g.box(M.sage,-.33,.25,z,.033,.32,.61,.012)
       g.rod(M.brass,[-.36,.3,z-.09],[-.36,.3,z+.09],.014)
     }
-    g.box(M.lamp,.277,1.1,-.8,.048,.29,.06,.02)
-    g.light(.17,1.12,-.8,[1,.51,.19],.13,.11)
+    g.cyl(M.brass,-.277,.803,-.8,.015,.64)
+    g.box(M.lamp,-.277,1.1,-.8,.048,.29,.06,.02)
+    g.light(-.17,1.12,-.8,[1,.51,.19],.13,.11)
   })
   pots.forEach((x,i)=>g.at(x,0,-6.14,[0,-PI/2,0],()=>{
     g.box(M.teal,0,.409,0,.55,.818,.82,.028)
@@ -102,6 +105,8 @@ function quarters(g){
     for(let j=0;j<13;j++){
       const a=j*2.4,r=.118-j*.004
       g.at(0,1.09+h*j/14,0,[0,a,0],()=>{
+        g.rod(M.pine,[0,0,0],[r,.04,0],.005,6)
+        if(j%3===0)g.rod(M.pine,[r,.04,0],[r,-.017,0],.004,6)
         g.at(r,.04,0,[0,0,.36+i*.26],()=>{
           g.ball(j%2?M.pine:M.sage,0,0,0,r*1.12,.019,[.076,.042,.058][i])
           g.box(M.teal,0,.018,0,r*1.77,.005,.006)
@@ -136,11 +141,11 @@ function fault(g,x,z,w){
     g.box(M.charcoal,0,1.46,-.05,w,2.92,.1)
     g.box(M.pewter,0,1.05,.006,w-.06,2.08,.038,.015)
     g.box(M.navy,0,1.42,.032,.73,.32,.022)
-    g.text(M.white,0,1.46,.046,.64,.105,'-01   /   AWARIA','black')
-    g.text(M.white,0,1.34,.046,.56,.052,'WŁAZ ZABLOKOWANY','black')
+    g.text(M.white,0,1.46,.044,.64,.105,'-01   /   AWARIA','black')
+    g.text(M.white,0,1.34,.044,.56,.052,'WŁAZ ZABLOKOWANY','black')
     for(const y of [.28,.91,1.94]){
-      g.box(M.mustard,0,y,.045,.78,.101,.034)
-      for(let i=-3;i<=3;i++)g.at(i*.105,y,.065,[0,0,-.42],()=>g.box(M.charcoal,0,0,0,.047,.105,.006))
+      g.box(M.mustard,0,y,.039,.78,.101,.034)
+      for(let i=-3;i<=3;i++)g.at(i*.105,y,.057,[0,0,-.42],()=>g.box(M.charcoal,0,0,0,.047,.105,.006))
     }
     g.cyl(M.black,0,1.74,.052,.079,.065,'z')
     g.ball(M.ledRed,0,1.74,.092,.06)
@@ -151,33 +156,34 @@ function fault(g,x,z,w){
 
 function bench(g,x,z,yaw,id){
   g.at(x,0,z,[0,yaw,0],()=>{
-    desk(g,2.32,.81,.68,id%2?M.sage:M.bone)
-    g.at(-.76,.04,0,()=>drawers(g,.69,.71,.61,M.putty,3))
-    g.at(-.61,1.081,-.009,()=>terminal(g,.68,id%6))
-    g.at(-.62,.832,.214,()=>keyboard(g,.48))
+    desk(g,2.32,.81,.68,id%2?M.sage:M.bone,[1],false)
+    g.at(-.76,0,0,()=>drawers(g,.69,.717,.61,M.putty,3))
+    g.at(-.61,1.064,.078,()=>terminal(g,.68,id%6))
+    g.at(-.62,.81,.214,()=>keyboard(g,.48))
     if(id===5){
-      mug(g,.12,.824,.12)
-      pens(g,.68,.82,-.15)
-      lamp(g,.97,.82,-.09,-1)
-      papers(g,.42,.83,.09)
+      mug(g,.12,.81,.12)
+      pens(g,.68,.81,-.15)
+      lamp(g,.97,.81,-.09,-1)
+      papers(g,.42,.81,.09)
       return
     }
     const names=['BAROMETR','HYDROFON','SPEKTRUM','TELEMETRIA','FOTOSYNTEZA','DZIENNIK','EEG']
     for(let i=0;i<3;i++)unit(g,.12,.96+i*.24,-.015,.59,.224,['dial','toggle','vent'][i],names[id],i===1?M.sage:M.ivory,i)
-    g.box(M.slate,.12,1.2,-.18,.61,.74,.19)
+    g.box(M.slate,.12,1.185,-.176,.61,.75,.19)
     if(id%2){
       for(let j=0;j<5;j++){
         const a=.56+j*.113
-        g.cyl(M.steel,a,.88,.09,.05,.106)
-        g.cyl(j===2?M.ledBlue:M.teal,a,1.06,.09,.042,.28)
+        g.cyl(M.steel,a,.862,.09,.05,.106)
+        g.cyl(j===2?M.ledBlue:M.teal,a,1.055,.09,.042,.291)
         g.cyl(M.brass,a,1.22,.09,.048,.045)
       }
     }else{
-      g.cyl(M.gunmetal,.8,.865,0,.204,.085)
+      g.cyl(M.gunmetal,.8,.852,0,.204,.085)
       g.cyl(M.nickel,.8,1.17,0,.028,.59)
+      for(const k of [-1,1])g.cyl(M.brass,.8+k*.164,1.142,0,.009,.503,'y',8)
       for(let k=0;k<4;k++)g.torus(k===2?M.ledBlue:M.copper,.8,1.08+k*.092,0,.164,.012,'y',28,6)
     }
-    papers(g,.17,.821,.19,-.13)
+    papers(g,.17,.81,.142,-.13)
     g.light(-.61,1.22,.23,[.32,.8,1],.049,.14)
   })
 }
@@ -206,7 +212,7 @@ function modules(g){
     const n=Math.ceil(d/1.82)
     for(let i=0;i<n;i++){
       const z=(i+.5)*d/n-d/2
-      g.box(M.sage,0,2.865,z,2.27,.1,d/n-.023,.019)
+      g.box(M.sage,0,2.87,z,2.27,.108,d/n-.023,.019)
       for(const k of [-1,1]){
         g.box(M.charcoal,k*.84,2.775,z,.22,.102,d/n-.24,.019)
         g.cyl(r.index===4?M.strip:M.stripCold,k*.84,2.716,z,.036,d/n-.31,'z')
@@ -244,9 +250,9 @@ function modules(g){
     for(let i=0;i<4;i++)g.at((i-1.5)*.505,1.14,0,()=>locker(g,.5,2.06,i%2?M.sage:M.bone,'0'+(i+1)))
   })
   for(const k of [-1,1])g.at(k*1.48,0,-8.6,[0,-k*PI/2,0],()=>{
-    desk(g,1.92,.78,.65)
-    for(const i of [-1,0,1])g.at(i*.59,1.01,0,()=>terminal(g,.561,i+2))
-    g.at(0,.801,.21,()=>keyboard(g))
-    thermos(g,-.71,.794,.21)
+    desk(g,1.92,.78,.65,M.putty,[-1,1],false)
+    for(const i of [-1,0,1])g.at(i*.59,.99,.018,()=>terminal(g,.561,i+2))
+    g.at(0,.78,.21,()=>keyboard(g))
+    thermos(g,-.71,.78,.21)
   })
 }
