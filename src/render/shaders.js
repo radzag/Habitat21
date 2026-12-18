@@ -1,18 +1,19 @@
 import {pathShader} from './paths.js'
 import {driftGLSL} from '../scene/drift.js'
-import {ROOMS,BIO,BOUNDS} from '../scene/plan.js'
+import {ROOMS,BIO,STORE,BOUNDS} from '../scene/plan.js'
 
 const gl=x=>x.toFixed(5)
 const rect=({x0,z0,x1,z1})=>'vec4('+[x0,z0,x1,z1].map(gl).join(',')+')'
 
 export const shared=/* glsl */`
 uniform float uTime,uFrame,uBlend,uLamp,uSky,uDay,uBlinds,uRain,uWet,uFlash;
+uniform vec3 uGrow,uWater;
 uniform float uBio,uWork;
 const vec4 labLimits=${rect(BIO)};
 const vec4 hullLimits=${rect(BOUNDS)};
 uniform vec3 uWaterCycle;
 bool inside(vec2 p,vec4 b){return all(greaterThanEqual(p,b.xy))&&all(lessThanEqual(p,b.zw));}
-float lampPower(vec3 p){return inside(p.xz,labLimits)?uWork:uLamp;}
+float lampPower(vec3 p){return p.y<=2.92&&inside(p.xz,labLimits)?uWork:uLamp;}
 uniform vec3 uSun,uPower;
 uniform mat4 uLightMatrix,uTreeMatrix;
 uniform sampler2D uShadow,uCanopy,uRavine,uWoods,uMarsh,uSteel,uPaint,uArt;
@@ -427,7 +428,7 @@ void main(){
       if(type==2){
         float patina=texture(uSteel,uv*.368+offset).r-.254;
         float gouge=texture(uSteel,uv*vec2(1.76,.673)-offset).r-.24;
-        float axis=inside(pos.xz,labLimits)?pos.z-(labLimits.y+labLimits.w)*.5:pos.x;
+        float axis=inside(pos.xz,labLimits)||inside(pos.xz,${rect(STORE)})?pos.z-(labLimits.y+labLimits.w)*.5:pos.x;
         float polish=1.-smoothstep(.14,.83,abs(axis)+patina*.62);
         base*=clamp(.992+patina*3.87+gouge*1.96,.565,1.68);
         base+=scratches*.129;
@@ -530,7 +531,7 @@ void main(){
       floorRefl+=textureLod(uReflection,tex-blur,level).rgb*.25;
       env=mix(env,floorRefl*1.26,edgeFade);
     }
-    if(type==18&&face.y>.94&&uBenchValid&&!uReflecting){
+    if(type==18&&pos.y<2.92&&face.y>.94&&uBenchValid&&!uReflecting){
       vec4 q=uBenchProjection*vec4(pos,1.);
       vec2 tex=.5+.5*q.xy/q.w+n.xz*.052;
       float fade=1.-smoothstep(.434,.5,max(abs(tex.x-.5),abs(tex.y-.5)));
@@ -544,6 +545,13 @@ void main(){
   color+=fres*refl;
   #endif
   color+=emit;
+  if(pos.y>3.1 && pos.z< -5.3 && pos.z> -6.5 && pos.x>3.545 && pos.x<7.475){
+    int bay=clamp(int((pos.x-3.545)/1.31),0,2);
+    vec3 d=pos-vec3(4.2+1.31*float(bay),4.97,-6.14);
+    if(d.y<.014)color+=uGrow[bay]*vec3(.72,1.,.67)*(base+.08)*max(0.,1.-length(d.xz)*1.95)/(.026+d.y*d.y);
+    if(abs(d.y+.94)<.12 && length(d.xz)<.23 && d.y<-.94+uWater[bay]*.002)
+      color+=vec3(.01,.37,.63);
+  }
   // Keep view-dependent polished reflections out of long moving histories.
   float gloss=(1.-smoothstep(.154,.548,rough))*(.46+.54*metal);
   gl_FragColor=vec4(min(color,vec3(96.)),1.+.119*gloss);

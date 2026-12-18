@@ -1,5 +1,6 @@
 import {Box3,Vector3,Frustum,Matrix4} from 'three'
 import {ROOMS,PORTS,CENTER,CEIL,roomAt} from '../scene/plan.js'
+import {UPPER} from '../scene/upper-plan.js'
 
 // A straight viewing ray can only reach another module through a hatch.
 // Test conservative boxes containing the complete hatch, including its
@@ -7,10 +8,10 @@ import {ROOMS,PORTS,CENTER,CEIL,roomAt} from '../scene/plan.js'
 // The virtual cameras for the two planar mirrors use their own frusta.
 const rooms=ROOMS.map(r=>new Box3(
   new Vector3(r.x0-.45,-.58,r.z0-.45),
-  new Vector3(r.x1+.45,CEIL+.58,r.z1+.45)))
+  new Vector3(r.x1+.45,UPPER.y+CEIL+.58,r.z1+.45)))
 const gates=PORTS.map(({a,b,x,z,sideways})=>{
-  const half=sideways?new Vector3(.38,1.4,1.4):new Vector3(1.4,1.4,.38)
-  const center=new Vector3(x,CENTER,z)
+  const half=sideways?new Vector3(.38,1.4+UPPER.y/2,1.4):new Vector3(1.4,1.4+UPPER.y/2,.38)
+  const center=new Vector3(x,CENTER+UPPER.y/2,z)
   return {a:a.index,b:b.index,box:new Box3(center.clone().sub(half),center.add(half))}
 })
 

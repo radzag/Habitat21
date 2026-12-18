@@ -2,7 +2,7 @@ import {station} from '../src/scene/station.js'
 import {forestGeometry} from '../src/scene/exterior.js'
 import sharp from 'sharp'
 import {STRIDE,WIDTH} from '../src/scene/forge.js'
-import {SUN,SUN_B,SUN_C,BIO,inRoom} from '../src/scene/plan.js'
+import {SUN,SUN_B,SUN_C,BIO,CEIL,inRoom} from '../src/scene/plan.js'
 import {mkdirSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs'
 import {BULB,LED,CRT,LIQUID,SPECIMEN,FIBER} from '../src/scene/materials.js'
 import {createHash} from 'node:crypto'
@@ -22,7 +22,7 @@ for(const b of parts){
     const metal=v[s+10],type=v[s+11]
     const emitter=type===LIQUID||type===SPECIMEN||type===FIBER
     const id=idx/3*7
-    colors[id+6]=emitter?1:inRoom(BIO,v[s],v[s+2])?2:0
+    colors[id+6]=emitter?1:v[s+1]<=CEIL&&inRoom(BIO,v[s],v[s+2])?2:0
     for(let j=0;j<3;j++){
       triangles[idx+j]=base+b.indices[i+j]
       const a=v[s+6+j]**2.2
@@ -39,7 +39,7 @@ for(const [start,w,y] of g.atlas.fine){
   for(let i=0;i<y;i++)fine.fill(1,start+i*WIDTH,start+i*WIDTH+w)
 }
 const lights=g.lights.map(lamp=>{
-  if(lamp[7]===0&&inRoom(BIO,lamp[0],lamp[2]))lamp[7]=2
+  if(lamp[7]===0&&lamp[1]<=CEIL&&inRoom(BIO,lamp[0],lamp[2]))lamp[7]=2
   return lamp
 })
 const digest=createHash('sha256')
