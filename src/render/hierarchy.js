@@ -1,7 +1,22 @@
 import {posedVertices} from '../scene/drift.js'
+import {STRIDE} from '../scene/forge.js'
+
+// Position a frond exactly as the primary vertex shader does (forest.js).
+// Use absolute rest positions so successive photo sessions cannot drift.
+function windVertex(pos,index,v,i,foliage){
+  const {time,span,growth}=foliage
+  const k=i/3*4,t=time*.84,seed=growth[k+1]
+  const x=v[i],y=v[i+1],z=v[i+2]
+  const wave=Math.sin(z*.91+x*.537+t*1.737)+.534*Math.sin(t*3.771+y*1.118+z)
+  const gust=.55+.47*Math.sin(.74*t+z*.319+x*.193)
+  const wind=growth[k+3]*span,flow=(.39+wave*gust)*wind
+  pos[index]=x+.62*flow
+  pos[index+1]=y-.159*flow+.163*Math.sin(t*4.99+seed*22)*wind
+  pos[index+2]=z+.385*flow
+}
 // The same indexed triangles used by Three are packed for secondary rays.
 // Self-contained so it can also run in a Blob worker from a file: page.
-export function buildHierarchy(parts, stride=20) {
+export function buildHierarchy(parts,stride=STRIDE,wind=windVertex) {
   let nv=0, nt=0
   for(const p of parts){
     nv+=p.foliage?p.vertices.length/3:p.vertices.length/stride
@@ -9,9 +24,11 @@ export function buildHierarchy(parts, stride=20) {
   }
   const pos=new Float32Array(4*nv), tex=new Float32Array(4*nv)
   const tris=new Int32Array(4*nt), order=new Uint32Array(nt)
+  const moving=new Uint8Array(nt)
   const bounds=new Float32Array(nt*6),mat=[]
   let v0=0,t0=0
-  for(const {vertices:v,indices:idx,foliage} of parts){
+  for(const {vertices:v,indices:idx,foliage,animated} of parts){
+    if(foliage||animated)moving.fill(1,t0,t0+idx.length/3)
     let last=-1
     const step=foliage?3:stride
     const id=new Int32Array(v.length/step)
@@ -31,17 +48,11 @@ export function buildHierarchy(parts, stride=20) {
       if(foliage){
         // Freeze the same deformation used for the primary raster image.
         // A negative material address identifies an alpha-tested plant hit.
-        const {time,span,uv,growth}=foliage
-        const t=time*.84,seed=growth[k*4+1]
-        const wave=Math.sin(v[i+2]*.91+v[i]*.537+t*1.737)+.534*Math.sin(t*3.771+v[i+1]*1.118+v[i+2])
-        const gust=.55+.47*Math.sin(.74*t+v[i+2]*.319+v[i]*.193)
-        const wind=growth[k*4+3]*span,flow=(.39+wave*gust)*wind
-        pos[index]+=.62*flow
-        pos[index+1]+=-.159*flow+.163*Math.sin(t*4.99+seed*22)*wind
-        pos[index+2]+=.385*flow
+        const {uv,growth}=foliage
+        wind(pos,index,v,i,foliage)
         id[k]=-32-growth[k*4]
         tex[index]=uv[2*k];tex[index+1]=uv[2*k+1]
-        tex[index+2]=growth[k*4+2];tex[index+3]=seed
+        tex[index+2]=growth[k*4+2];tex[index+3]=growth[k*4+1]
         continue
       }
       tex[index]=v[i+16]
@@ -182,14 +193,65 @@ export function buildHierarchy(parts, stride=20) {
   data.set(pos,vertex*4)
   data.set(tex,(vertex+nv)*4)
   data.set(mat,materials*4)
-  return {data,height,vertices:nv,triangles:nt,nodes:used/8,depth}
+  // Keep the post-order list of leaves containing moving faces and all
+  // their parents. Static subtrees need no work on subsequent snapshots.
+  const changed=new Uint8Array(used/8),postorder=[]
+  for(let i=used-8;i>=0;i-=8){
+    const ref=nodes[i+3],other=nodes[i+7]
+    if(ref<0){
+      for(let j=-ref-1;j<-ref-1+other;j++){
+        if(moving[order[j]]){changed[i/8]=1;break}
+      }
+    }else changed[i/8]=changed[ref>>1]|changed[other>>1]
+    if(changed[i/8])postorder.push(i)
+  }
+  const dynamic=new Uint32Array(postorder)
+  return {data,height,vertices:nv,triangles:nt,nodes:used/8,depth,dynamic}
+}
+
+// Refresh vertex positions and tight AABBs in the existing texture. IDs,
+// attributes and triangle addresses stay identical to the compiled tree.
+export function refitHierarchy({data,nodes,triangles,dynamic},parts){
+  let base=nodes*8+triangles*4
+  for(const {vertices:v,foliage,animated} of parts){
+    const stride=foliage?3:STRIDE
+    if(foliage){
+      for(let i=0,k=base;i<v.length;i+=3,k+=4)windVertex(data,k,v,i,foliage)
+    }else if(animated){
+      for(let i=0,k=base;i<v.length;i+=stride,k+=4){
+        data[k]=v[i];data[k+1]=v[i+1];data[k+2]=v[i+2]
+      }
+    }
+    base+=v.length/stride*4
+  }
+  for(let k=0;k<dynamic.length;k++){
+    const i=dynamic[k],ref=data[i+3]
+    if(ref>=0){
+      const a=Math.trunc(ref)*4,b=data[i+7]*4
+      for(let d=0;d<3;d++){
+        data[i+d]=Math.min(data[a+d],data[b+d])
+        data[i+4+d]=Math.max(data[a+4+d],data[b+4+d])
+      }
+    }else{
+      let ax=Infinity,ay=Infinity,az=Infinity,bx=-Infinity,by=-Infinity,bz=-Infinity
+      const end=4*(data[i+7]-ref)
+      for(let j=-4*ref;j<end;j+=4)for(let l=0;l<3;l++){
+        const p=4*data[j+l],x=data[p],y=data[p+1],z=data[p+2]
+        ax=Math.min(ax,x);ay=Math.min(ay,y);az=Math.min(az,z)
+        bx=Math.max(bx,x);by=Math.max(by,y);bz=Math.max(bz,z)
+      }
+      const eps=.000004
+      data[i]=ax-eps;data[i+1]=ay-eps;data[i+2]=az-eps
+      data[i+4]=bx+eps;data[i+5]=by+eps;data[i+6]=bz+eps
+    }
+  }
 }
 
 export function collectParts(meshes,forest,pose){
   const parts=meshes.map(({geometry})=>{
     const raw=geometry.getAttribute('position').data.array
     const vertices=geometry.userData.colony&&pose?posedVertices(raw,pose):raw
-    return {vertices,indices:geometry.index.array}
+    return {vertices,indices:geometry.index.array,animated:!!geometry.userData.colony}
   })
   if(forest)for(const {geometry} of forest.root.children){
     const {position,normal,uv,growth}=geometry.attributes
@@ -200,7 +262,8 @@ export function collectParts(meshes,forest,pose){
 }
 export async function collectGeometry(meshes,forest,pose){
   const parts=collectParts(meshes,forest,pose)
-  const code='const build='+buildHierarchy.toString()+';onmessage=({data})=>{const out=build(data);postMessage(out,[out.data.buffer])}'
+  const code='const build='+buildHierarchy.toString()+';const wind='+windVertex.toString()+
+    ';onmessage=({data})=>{const out=build(data,'+STRIDE+',wind);postMessage(out,[out.data.buffer,out.dynamic.buffer])}'
   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
   let worker
   try{

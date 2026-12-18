@@ -1,3 +1,4 @@
+import {upperRooms,STAIRS,UPPER} from '../src/scene/upper-plan.js'
 import {inspect} from './browser.mjs'
 import {VIEWS,START,HALL_VIEW,ROOMS,PORTS} from '../src/scene/plan.js'
 import {strict as assert} from 'node:assert'
@@ -20,6 +21,14 @@ for(const {view} of ROOMS){
 for(let i=0;i<18;i++){
   const t=i/17
   poses.push({x:3.231+2.55*t,y:1.082+t*.609,z:-4.063,yaw:-2.6-t,pitch:-.42+t*.54})
+}
+for(const {view} of upperRooms){
+  for(let i=0;i<12;i++)poses.push({...view,yaw:i*Math.PI/6,pitch:Math.sin(i*1.14)*1.17})
+}
+for(let i=0;i<=STAIRS.steps;i++){
+  const t=i/STAIRS.steps
+  for(const yaw of [0,Math.PI])poses.push({x:0,y:1.425+UPPER.y*t,
+    z:STAIRS.z0+t*(STAIRS.z1-STAIRS.z0),yaw,pitch:yaw?.35:-.63})
 }
 const {browser,page,errors}=await inspect({width,height})
 try{

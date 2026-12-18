@@ -30,6 +30,11 @@ const depthFrag=/* glsl */`
 `
 const buffer=(options={})=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType,...options})
 const mip={minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}
+function positionProbe(cube,room,deck){
+  // The centre of the cabin lies inside the stairs.
+  const z=room.key==='cabin'?(deck?4.7:1.12):room.z
+  cube.position.set(room.x,deck+1.43,z)
+}
 const probes=ROOMS.map(r=>'uProbe'+r.id)
 const jitter=(i,base)=>{
   let w=1,v=0
@@ -49,6 +54,7 @@ export class View {
     this.mirrorCam=this.camera.clone()
     this.quality=1
     this.pixelBudget=2304000
+    this.fastWindows=0
     this.frameTimes=[]
     this.fps=0
     this.frame=0
@@ -115,10 +121,11 @@ export class View {
     this.benchPlane=new T.Plane()
     this.clipPlane=new T.Vector4()
     this.corner=new T.Vector4()
-    this.probes=ROOMS.map(({x,z})=>{
+    this.probeDeck=0
+    this.probes=ROOMS.map(room=>{
       const target=new T.WebGLCubeRenderTarget(256,{...mip,type:T.HalfFloatType})
       const cube=new T.CubeCamera(.038,40,target)
-      cube.position.set(x,1.43,z)
+      positionProbe(cube,room,this.probeDeck)
       return cube
     })
     this.shafts=buffer()
@@ -216,7 +223,9 @@ export class View {
     u.uReflection.value=null
     u.uReflecting.value=true
     this.floors.forEach(o=>o.visible=false)
-    u.uMirrorValid.value=this.planeReflection(0,u.uMirror.value,this.mirror)
+    // Only the lower deck has polished floor panels. The stairwell is
+    // in the aft module, behind the bulkhead for the rest of the upper deck.
+    u.uMirrorValid.value=(p.y<UPPER.y||p.z>-.35)&&this.planeReflection(0,u.uMirror.value,this.mirror)
     u.uBenchValid.value=false
     if(p.y<UPPER.y&&p.x>BIO.x0-.601&&p.x<BIO.x1+.601&&p.z>=BIO.z0-.42&&p.z<=BIO.z1+.42&&p.y>BENCH_HEIGHT+.028){
       mc.position.y=2*BENCH_HEIGHT-p.y
@@ -285,8 +294,15 @@ export class View {
     this.fps=Math.round(1/average)
     if(this.quality!==1||this.lighting.dirty)return
     const current=this.hdr.width*this.hdr.height
+    this.fastWindows=average<.0185?this.fastWindows+1:0
     if(average>.029&&current>910000){
       this.pixelBudget=Math.max(880000,Math.floor(current*.709))
+      this.resize()
+    }else if(this.fastWindows>=6&&this.pixelBudget<2304000){
+      // A transient stall should not leave the entire walk at low resolution.
+      this.fastWindows=0
+      this.pixelBudget=Math.min(2304000,Math.ceil(this.pixelBudget*1.17))
+      if(current>=innerWidth*innerHeight*Math.max(1,devicePixelRatio)**2)return
       this.resize()
     }
   }
@@ -314,6 +330,14 @@ export class View {
   }
   draw(p,time,zoom=0) {
     const r=this.renderer,c=this.camera,u=this.uniforms,prev=this.previous
+    // Reuse the same cube textures and sampler budget on the other deck.
+    // Hysteresis keeps head bob on the stairs from alternating captures.
+    const delta=p.y-UPPER.y
+    if(!this.photo.enabled&&(this.probeDeck?delta<-.16:delta>.16)){
+      this.probeDeck=this.probeDeck?0:UPPER.y
+      this.probes.forEach((cube,i)=>positionProbe(cube,ROOMS[i],this.probeDeck))
+      this.capture()
+    }
     const moving=prev.x!==p.x||prev.z!==p.z||prev.y!==p.y||prev.yaw!==p.yaw||prev.pitch!==p.pitch||prev.zoom!==zoom
     // Slow camera movement may reuse compatible surface history. An
     // explicit reset (cut, resize, light change, photo) always wins.

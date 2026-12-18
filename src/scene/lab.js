@@ -1,13 +1,15 @@
 import {PI,H,TAU,V} from './forge.js'
 import {LAB,SIDE} from './plan.js'
 import {both,handle,screw,fasten,around,circle,louvres,wireLoom} from './metal.js'
-import {dial,terminal,screen,unit,rack,keyboard,knob,button,lampDot,toggle} from './instruments.js'
+import {dial,terminal,tabletopCRT,screen,unit,rack,keyboard,knob,button,lampDot,toggle} from './instruments.js'
 import {desk,print,mug,papers,book,thermos,pens,locker,drawers,caseBox,pouch,lamp} from './props.js'
 import * as M from './materials.js'
 export function hanging(g,x,y,z,w,id,m=M.bone,angle=0,drop=.584){
   g.at(x,y,z,[0,angle,0],()=>{
     const r=w*.258
     g.box(M.charcoal,0,drop,-r,.272,.052,.283,.012)
+    const riser=2.919-y-drop
+    if(riser>.026)g.cyl(M.gunmetal,0,drop+riser*.5,-r,.085,riser,'y',14)
     g.cyl(M.pewter,0,drop-.093,-r,.061,.163,'y',18)
     g.cyl(M.nickel,0,(drop+w*.37)/2,-r,.032,drop-w*.37,'y',14)
     g.cyl(M.gunmetal,0,drop-.161,-r,.047,.061,'y',14)
@@ -44,7 +46,7 @@ function scope(g){
     for(let i=0;i<8;i++)g.torus(i===0?M.red:M.charcoal,0,.02,.186+i*.005,.078,.0024,'z',26,5)
     g.tube(M.black,[[.146,-.015,0],[.218,.014,-.02],[.218,-.122,.016],[.212,-.339,.026],[.093,-.438,.021]],.008)
   })
-  g.text(M.white,0,.063,.091,.14,.026,'OPTYKA  2R','black')
+  g.text(M.white,0,.063,.0895,.14,.026,'OPTYKA  2R','black')
 }
 function samples(g) {
   const amber=M.mat(0x632807,.127,.073,M.GLASS)
@@ -85,23 +87,24 @@ function herbarium(g) {
         return [p,V(.12*s*(u-.5),0,1).normalize()]
       })
     }
-    for(const [x,y] of [[-.047,-.103],[.053,.091]])g.box(M.cream,x,y,.007,.023,.005,.001)
+    for(const [x,y] of [[-.047,-.103],[.053,.091]])g.box(M.cream,x,y,.0045,.023,.005,.002)
   })
 }
 function leftLab(g) {
   g.section('Stół optyczny',()=>g.at(-1.706,0,.579,()=>{
-    desk(g,1.634,.799,.832,M.sand)
-    g.at(-.505,.006,.003,()=>drawers(g,.553,.71,.736,M.oat))
-    g.box(M.pewter,.411,.321,-.155,.638,.556,.381,.015)
+    desk(g,1.634,.799,.832,M.sand,[1])
+    g.at(-.505,0,.003,()=>drawers(g,.553,.706,.736,M.oat))
+    g.box(M.charcoal,.363,.033,-.155,.524,.071,.349,.013)
+    g.box(M.pewter,.363,.321,-.155,.571,.556,.381,.015)
     g.at(.385,.576,.052,()=>unit(g,0,-.088,0,.522,.194,'toggle','ZASILANIE',M.charcoal))
-    g.at(.346,.805,-.097,[0,-.151,0],()=>scope(g))
-    papers(g,.512,.803,.169,.31,.16,4,10)
-    g.at(-.148,.806,.176,[0,.126,0],()=>keyboard(g,.449,M.ivory,M.putty))
-    thermos(g,-.597,.809,-.225,M.pine)
-    mug(g,-.54,.8,.094,M.rust,-.358)
-    book(g,.72,.802,-.161,.135,.229,.05,M.navy,'KLISZE',.178)
+    g.at(.346,.799,-.097,[0,-.151,0],()=>scope(g))
+    papers(g,.512,.799,.169,.31,.16,4,10)
+    g.at(-.148,.799,.176,[0,.126,0],()=>keyboard(g,.449,M.ivory,M.putty))
+    thermos(g,-.597,.799,-.225,M.pine)
+    mug(g,-.54,.798,.094,M.rust,-.358)
+    book(g,.72,.799,-.161,.135,.229,.05,M.navy,'KLISZE',.178)
     g.at(-.382,.8,-.197,()=>samples(g))
-    print(g,-.24,.595,.402,.163,.223,10,.084)
+    print(g,-.326,.538,.402,.104,.147,10,.084)
     g.tube(M.black,[[-.267,.832,.087],[-.34,.815,-.019],[-.226,.819,-.197],[-.065,.81,-.326],[.037,.789,-.467],[.009,.425,-.514],[-.185,.238,-.474]],.006)
     // Adjustable workstation arm.
     g.cyl(M.steel,-.738,1.401,.227,.029,1.327,'y',16)
@@ -120,11 +123,11 @@ function leftLab(g) {
   g.section('Próbki',()=>{
     g.at(1.944,0,.488,()=>{
       desk(g,1.475,.803,.623,M.bone)
-      g.at(.177,.059,-.02,()=>caseBox(g,0,0,0,.652,.433,.445,M.olive,.016))
+      g.at(.177,-.001,-.02,()=>caseBox(g,0,0,0,.652,.433,.445,M.olive,.016))
       g.at(.291,.88,-.002,()=>unit(g,0,.081,0,.473,.229,'tune','OPORNIK',M.ivory))
-      g.box(M.sage,.291,.936,-.148,.482,.258,.261,.017)
-      pens(g,.597,.808,.003,M.mustard)
-      g.at(-.529,.936,.021,[-.06,.07,0],()=>terminal(g,.303,11,M.putty))
+      g.box(M.sage,.291,.933,-.148,.482,.26,.261,.017)
+      pens(g,.603,.803,.003,M.mustard)
+      tabletopCRT(g,-.529,.803,.021,.303,11,M.putty,-.06,.07)
       papers(g,-.143,.804,.105,0,.198,6,9)
       g.at(-.146,.824,.103,[0,-.093,0],()=>herbarium(g))
       // Hand-held sensor, strain relief and the return cable draped over the rim.
@@ -140,25 +143,26 @@ function leftLab(g) {
       g.tube(M.rust,[[.198,.817,.158],[.231,.811,.186],[.239,.811,.269],[.24,.806,.313],
         [.241,.786,.339],[.252,.596,.374],[.285,.343,.366],[.38,.347,.371],[.419,.73,.363],
         [.433,.804,.336],[.461,.831,.266],[.47,.878,.176],[.461,.931,.082]],.0067,46,7)
-      lamp(g,-.096,.804,-.171,-1,M.olive)
+      lamp(g,-.096,.803,-.171,-1,M.olive)
     })
     g.at(2.671,1.611,.183,[0,-.13,0],()=>{
       g.box(M.bone,0,0,0,.293,1.229,.223,.013)
       louvres(g,M.putty,0,.399,.114,.219,.246,13)
       dial(g,0,.108,.12,.105,8)
-      for(let j=0;j<4;j++)toggle(g,(j-1.5)*.045,-.141,.119,M.red)
-      print(g,-.03,-.39,.118,.207,.237,9,-.097)
+      for(let j=0;j<4;j++)toggle(g,(j-1.5)*.045,-.141,.111,M.red)
+      print(g,-.03,-.39,.112,.207,.237,9,-.097)
     })
     g.at(-.152,.001,.377,()=>{
       caseBox(g,0,0,0,.812,.274,.486,M.pine,.037)
       g.block(0,0,.85,.55)
     })
-    caseBox(g,-2.36,.003,1.262,.639,.351,.463,M.vermilion,-.061)
-    g.block(-2.36,1.262,.665,.498)
+    caseBox(g,.801,0,.526,.639,.351,.463,M.vermilion,-.061)
+    g.block(.801,.526,.671,.51)
     for(const i of both) {
       g.at(i*.907,1.33,.102,()=>{
+        g.block(0,.098,.295,.286)
         g.tube(M.black,[[0,-.64,0],[-.076,-.226,.166],[-.068,.183,.135],[-.073,.682,.129],[.022,.819,.137],[.076,.838,.094],[.087,.926,.096]],.0081)
-        g.box(M.pewter,0,.27,.15,.116,.122,.071,.008)
+        g.box(M.pewter,0,.27,.121,.116,.122,.129,.008)
         g.box(M.charcoal,0,.27,.191,.079,.104,.017,.004)
         lampDot(g,0,.291,.2,M.ledRed,.008)
         toggle(g,0,.248,.199)
@@ -167,6 +171,10 @@ function leftLab(g) {
   })
 }
 function trunk(g){
+  for(const y of [.262,2.38]){
+    g.box(M.ash,0,y,.128,.455,.087,.212,.009)
+    g.box(M.darkBronze,0,y,.233,.471,.042,.054,.005)
+  }
   for(let i=0;i<6;i++) {
     const x=(i-2.5)*.071,r=.017+i%3*.004
     g.cyl([M.nickel,M.bone,M.copper,M.gunmetal,M.ivory,M.black][i],x,1.32,.206+r,r,2.136,'y',12)
@@ -183,7 +191,7 @@ function trunk(g){
     g.torus(k>0?M.red:M.teal,k*.107,.792,.615,.081,.011,'z',24,6)
     g.at(k*.107,.792,.615,()=>around(g,.042,3,()=>g.box(k>0?M.red:M.teal,0,0,0,.087,.013,.013)))
   }
-  g.text(M.white,0,.979,.502,.207,.033,'OBIEG  A   /   B','black')
+  g.text(M.white,0,.979,.4995,.207,.033,'OBIEG  A   /   B','black')
   for(let i=0;i<4;i++){
     const x=i*.037
     g.tube(g.pick([M.black,M.ivory,M.copper]),[[-.199+x,2.443,.546],[-.223+x,2.185,.642],[-.129+x,2.045,.679],[.027+x,2.109,.707],[.126+x,2.219,.648],[.228+x,2.295,.456],[.367+x,2.173,.324]],.0125,19,7)
@@ -199,7 +207,7 @@ function phone(g) {
     for(let j=-1;j<=1;j++)g.box(M.black,-.073,.154*i+.012*j,.303,.067,.006,.003)
   }
   for(let i=0;i<3;i++)for(let j=0;j<4;j++)button(g,.066+.032*(i-1),.033*j-.064,.137,.021,.022,j===0?M.red:M.charcoal)
-  g.text(M.white,.065,.143,.138,.119,.039,'INTERKOM','black')
+  g.text(M.white,.065,.143,.1355,.119,.039,'INTERKOM','black')
   const spiral=[[-.074,-.197,.246]]
   for(let i=0;i<160;i++) {
     const a=20*TAU*(i/160)
@@ -229,7 +237,7 @@ export function instrumentation(g){
   }))
   g.section('Obieg',()=>g.at(-1.626,0,0,()=>{
     trunk(g);g.block(0,.321,.587,.638)
-    caseBox(g,.097,.003,.917,.519,.374,.47,M.olive,-.099)
+    caseBox(g,.097,-.001,.917,.519,.374,.47,M.olive,-.099)
     g.block(.097,.913,.612,.511)
   }))
   g.section('Rejestratory',()=>g.at(-.764,.142,.593,()=>{
@@ -245,53 +253,72 @@ export function instrumentation(g){
     ],M.ivory)
     g.block(0,-.202,.92,.635)
     g.box(M.black,0,.993,-.361,.879,2.105,.247,.026)
-    g.at(.418,1.63,.153,[0,-.23,-.063],()=>print(g,0,0,0,.194,.23,10,-.026))
-    g.tube(M.black,[[.013,.655,.038],[.067,.602,.119],[.131,.222,.196],[.27,.158,.15],[.345,.286,.179],[.359,.489,.141]],.0079)
+    g.at(.339,1.616,.09,[0,-.16,-.063],()=>{
+      g.box(M.charcoal,0,.053,-.069,.041,.086,.131,.004)
+      g.box(M.sand,0,0,0,.208,.252,.008,.003)
+      print(g,0,0,.005,.188,.225,10,-.026)
+    })
+    for(const [x,y] of [[.013,.655],[.359,.489]]){
+      g.cyl(M.nickel,x,y,.026,.026,.041,'z',10)
+      g.cyl(M.black,x,y,.056,.016,.051,'z',10)
+    }
+    g.tube(M.black,[[.013,.655,.069],[.067,.602,.119],[.131,.222,.196],[.27,.158,.15],[.345,.286,.179],[.359,.489,.072]],.0079)
   }))
 }
 function rightLab(g){
   g.section('Przyrządy wiszące',()=>g.at(1.13,0,0,()=>{
     g.at(.39,1.353,.197,()=>{
-      g.box(M.bone,0,0,0,1.371,2.202,.297,.013)
-      for(let j=0;j<4;j++)g.box(M.steel,.315*j-.457,0,.156,.014,2.164,.016)
+      g.box(M.bone,-.013,.318,0,1.332,1.566,.297,.013)
+      for(let j=0;j<4;j++)g.box(M.steel,.315*j-.457,.319,.156,.014,1.517,.016)
       g.box(M.sage,0,.546,.166,1.302,.041,.046,.006)
       g.box(M.ash,0,-.242,.165,1.29,.043,.052,.005)
-      print(g,-.419,.195,.184,.307,.456,8,.073)
-      print(g,-.29,.389,.198,.139,.142,12,-.14)
-      print(g,-.09,.212,.197,.229,.316,11,-.041)
-      print(g,.161,.329,.186,.168,.184,5,.073)
-      g.at(.401,.244,.191,()=>phone(g))
-      g.at(-.321,.835,.294,()=>pouch(g,.54,.351,.254,M.canvas,'NARZĘDZIA'))
+      g.box(M.oat,-.11,.168,.164,1.062,.682,.032,.009)
+      print(g,-.419,.195,.18,.307,.456,8,.073)
+      print(g,-.29,.389,.182,.139,.142,12,-.14)
+      print(g,-.09,.212,.18,.229,.316,11,-.041)
+      print(g,.161,.329,.18,.168,.184,5,.073)
+      g.at(.43,.244,.179,()=>phone(g))
+      g.box(M.ash,0,.842,.2,1.25,.285,.109,.016)
+      g.at(-.321,.835,.254,()=>pouch(g,.54,.351,.254,M.canvas,'NARZĘDZIA'))
       g.at(.249,.851,.249,[0,0,.038],()=>pouch(g,.485,.321,.243,M.redBag,'MED   +'))
-      for(let j=0;j<2;j++)lockerPart(g,j)
+      // Service strip above the field desk. Keep the drawer carcass clear.
+      g.box(M.ash,-.078,-.373,.159,1.116,.143,.044,.008)
+      for(const k of both)louvres(g,M.putty,-.078+.26*k,-.369,.184,.441,.08,7)
     })
     g.at(.326,0,.626,()=>{
-      desk(g,1.228,.889,.761,M.ivory)
-      g.at(-.221,.004,0,()=>drawers(g,.691,.791,.682,M.sage,4))
-      g.at(.347,.079,-.059,()=>caseBox(g,0,0,0,.401,.56,.511,M.putty))
-      g.at(-.342,1.072,.052,[-.061,.144,0],()=>terminal(g,.42,4,M.bone))
-      g.at(-.159,.914,.24,[-.15,0,-.048],()=>keyboard(g,.329,M.ash,M.black))
-      book(g,.253,.895,.113,.224,.269,.055,M.rust,'PROCEDURY',-.208)
-      papers(g,.258,.956,.118,-.154,.178,4,13)
-      pens(g,.491,.892,-.082,M.navy)
-      mug(g,.071,.894,-.082,M.cream,.45)
-      g.box(M.ledAmber,-.443,.824,.391,.089,.009,.006)
+      desk(g,1.228,.889,.761,M.ivory,[1])
+      g.at(-.221,0,0,()=>drawers(g,.691,.796,.682,M.sage,4))
+      caseBox(g,.318,-.001,-.031,.318,.56,.455,M.putty)
+      tabletopCRT(g,-.342,.889,.052,.42,4,M.bone,-.061,.144)
+      // The DIN lead stays behind the keys, clear of the drawer fronts.
+      g.cyl(M.gunmetal,-.025,.908,.15,.011,.036,'z',10)
+      g.tube(M.black,[[-.025,.908,.152],[-.008,.898,.095],[-.061,.896,.046],
+        [-.115,.9,.011],[-.119,.938,-.018],[-.155,.967,-.057]],.005,19,7)
+      g.at(-.159,.889,.223,[0,-.048,0],()=>keyboard(g,.329,M.ash,M.black))
+      book(g,.253,.889,.113,.224,.269,.055,M.rust,'PROCEDURY',-.208)
+      papers(g,.258,.946,.118,-.154,.178,4,13)
+      pens(g,.491,.889,-.082,M.navy)
+      mug(g,.063,.888,-.082,M.cream,.45)
+      g.box(M.charcoal,-.443,.824,.375,.119,.024,.021,.004)
+      g.box(M.ledAmber,-.443,.824,.386,.089,.009,.006)
     })
     g.block(.39,.29,1.386,.565)
   }))
   g.section('Zapas',()=>g.at(2.572,0,0,()=>{
     g.box(M.sand,0,1.215,.261,.784,2.247,.422,.024)
-    for(const j of both)g.at(0,1.268+j*.505,.503,()=>locker(g,.748,.999,j===1?M.sage:M.ivory,String(13+j)))
-    g.at(.013,1.896,.574,[-.077,.018,-.153],()=>pouch(g,.48,.565,.203,M.orangeBag,'O₂   03'))
+    for(const j of both)g.at(0,1.268+j*.505,.503,()=>locker(g,.748,.999,j===1?M.sage:M.ivory,String(13+j),j===1?-.348:.2))
+    g.box(M.ash,0,1.896,.541,.422,.35,.049,.008)
+    g.at(.013,1.896,.56,[-.077,.018,-.153],()=>pouch(g,.48,.565,.203,M.orangeBag,'O₂   03'))
     g.at(.043,1.34,.579,()=>unit(g,0,0,0,.458,.46,'dial','POWIETRZE',M.charcoal,1))
-    g.at(.017,.81,.57,()=>pouch(g,.422,.268,.122,M.canvas,'FILTR'))
+    g.at(.017,.81,.525,()=>pouch(g,.422,.268,.122,M.canvas,'FILTR'))
     g.at(-.009,.273,.891,()=>{
+      g.box(M.charcoal,0,-.257,0,.684,.036,.596,.006)
       g.box(M.bone,0,0,0,.711,.523,.605,.018)
       g.box(M.ash,0,.261,0,.726,.047,.615,.011)
       louvres(g,M.oat,-.114,-.047,.31,.311,.316,22)
       handle(g,.155,.014,.305,.217,.078,.018,M.pewter,true)
-      book(g,.009,.294,.024,.314,.273,.054,M.navy,'DZIENNIK',.19)
-      thermos(g,.233,.293,-.136,M.steel)
+      book(g,.009,.2845,.024,.314,.273,.054,M.navy,'DZIENNIK',.19)
+      thermos(g,.246,.2845,-.136,M.steel)
     })
     g.block(-.009,.882,.732,.645)
     g.block(0,.338,.798,.683)
@@ -301,6 +328,7 @@ function rightLab(g){
 function overhead(g){
   g.section('Rurociągi',()=>{
     g.at(0,2.792,-3.247,[H,0,0],()=>{
+      g.cyl(M.ash,0,0,-.083,.663,.103,'z',48)
       g.cyl(M.sand,0,0,0,.711,.112,'z',48)
       circle(g,M.gunmetal,0,0,.046,.51,.702,.087,.012,64)
       circle(g,M.steel,0,0,.098,.536,.591,.058,.007,64)
@@ -312,23 +340,23 @@ function overhead(g){
     })
     for(const z of [-5.368,-1.567]){
       for(const i of both) {
-        g.rod(M.pewter,[i*.561,2.856,z],[i*.561,2.541,z],.019)
+        g.box(M.slate,i*.561,2.877,z,.123,.051,.133,.008)
+        g.rod(M.pewter,[i*.561,2.895,z],[i*.561,2.541,z],.019)
         g.cyl(M.gunmetal,i*.532,2.551,z,.049,.128,'x',12)
       }
       g.cyl(M.mustard,0,2.551,z,.028,1.054,'x',14)
     }
-    wireLoom(g,[[1.88,1.815,-5.921],[1.613,2.222,-5.817],[1.243,2.544,-5.214],[.934,2.614,-4.186],[.846,2.63,-3.495],[.796,2.402,-2.93],[.862,2.358,-2.452],[1.118,2.64,-2.194],[1.451,2.257,-1.706]],5,.012,[M.black,M.black,M.rust,M.steel,M.sand])
+    g.box(M.slate,1.586,2.396,-1.681,.255,.121,.137,.009)
+    wireLoom(g,[[1.88,1.815,-5.921],[1.613,2.222,-5.817],[1.243,2.544,-5.214],[.934,2.614,-4.186],[.846,2.63,-3.495],[.796,2.402,-2.93],[.862,2.358,-2.452],[1.227,2.518,-2.194],[1.567,2.429,-1.706]],5,.012,[M.black,M.black,M.rust,M.steel,M.sand])
     wireLoom(g,[[-1.794,1.413,-4.191],[-1.711,2.077,-4.214],[-1.504,2.484,-4.328],[-1.121,2.559,-4.434],[-.821,2.672,-4.774],[-.771,2.615,-5.482],[-1.051,2.421,-6.11],[-1.448,1.799,-6.272]],4,.014)
     for(let i=0;i<4;i++){
       const z=-.737-i*.521
-      g.at(1.418,2.274,z,[.026,.018,1.03],()=>pouch(g,.455,.442,.214,i===0?M.rust:M.canvas,'',true))
+      g.box(M.gunmetal,.951,2.757,z,.414,.075,.405,.016)
+      g.at(.951,2.717,z,[H,0,.016],()=>pouch(g,.413,.421,.189,i===0?M.rust:M.canvas,'',true))
     }
-    g.tube(M.black,[[-1.17,2.751,-.233],[-1.128,2.35,-1.034],[-.972,2.553,-1.565],[-.924,2.624,-2.219],[-.979,2.245,-2.723],[-1.246,2.177,-3.096],[-1.758,2.316,-3.169]],.015,32,8)
+    g.tube(M.black,[[-1.17,2.751,-.233],[-1.128,2.35,-1.034],[-.972,2.553,-1.565],[-.924,2.624,-2.219],[-.979,2.245,-2.723],[-1.246,2.177,-3.096],[-1.758,2.316,-3.169],[-2.045,2.46,-3.169]],.015,32,8)
     hanging(g,-1.217,1.928,-4.174,.528,10,M.bone,.263,.79)
   })
-}
-function lockerPart(g,j){
-  g.at(-.322+j*.634,-.686,.174,()=>locker(g,.626,.826,M.putty,'2'+j))
 }
 export function fieldRoom(g) {
   g.at(-SIDE,0,LAB*.5,[0,H,0],()=>leftLab(g))

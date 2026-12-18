@@ -1,5 +1,6 @@
+import {UPPER} from '../scene/upper-plan.js'
 import {Vector3,MathUtils} from 'three'
-import {SUN,SUN_B,SUN_C,roomAt,ROOMS,BIO} from '../scene/plan.js'
+import {SUN,SUN_B,SUN_C,START,roomAt,ROOMS,BIO} from '../scene/plan.js'
 
 const vector=dir=>new Vector3(...dir).normalize()
 const low=vector(SUN_C),warm=vector(SUN),high=vector(SUN_B)
@@ -35,7 +36,7 @@ export class Lighting {
     this.exposure=.84
     this.auto=false
     this.autoDirection=1
-    this.update(0,{x:0,z:1,yaw:0},true)
+    this.update(0,START,true)
   }
   observe(value,instant=false){
     this.observation=!!value
@@ -128,7 +129,7 @@ export class Lighting {
     const ev=mix(phases[i].exposure,phases[i+1].exposure,this.phase-i)
     const cabin=MathUtils.smoothstep(pose.z,0,2.95)*(.706-.294*Math.cos(pose.yaw))
     const field=ev*(1+.499*cabin)*(1+.186*MathUtils.smoothstep(this.rain,.43,1.))
-    const lab=MathUtils.smoothstep(Math.min(pose.x-BIO.x0,BIO.x1-pose.x),-.223,1.37)
+    const lab=(1-MathUtils.smoothstep(pose.y,UPPER.y-.2,UPPER.y+.2))*MathUtils.smoothstep(Math.min(pose.x-BIO.x0,BIO.x1-pose.x),-.223,1.37)
       *MathUtils.smoothstep(Math.min(pose.z-BIO.z0,BIO.z1-pose.z),-.15,.32)
     const target=mix(field,1.17-.073*this.adaptation,lab)
     this.exposure=mix(this.exposure,target,1-Math.exp(-dt*3.1))

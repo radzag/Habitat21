@@ -30,6 +30,7 @@ void main(){
   vec4 hit=uInvVP*vec4(st*2.-1.,depth*2.-1.,1.);
   vec3 ray=hit.xyz/hit.w-uEye;
   float dist=length(ray);
+  if(!(dist>0.&&dist<65504.)){gl_FragColor=vec4(0.);return;}
   vec3 dir=ray/dist;
   // A nearly horizontal ray must never flip direction at the horizon.
   vec3 positive=step(vec3(0.),dir);
@@ -62,7 +63,7 @@ void main(){
     plant+=plantStep;
     fall*=delta;
   }
-  float k=dot(dir,uSun);
+  float k=clamp(dot(dir,uSun),-1.,1.);
   float phase=.38+.82/pow(1.43-1.26*k,1.30);
   float outside=-task*ds;
   if(dist>end+.35){
@@ -77,7 +78,8 @@ void main(){
     }
     outside*=extStep*(.416+.523*phase);
   }
-  gl_FragColor=vec4(accum*ds*phase,end,dist,outside);
+  vec4 shafts=vec4(accum*ds*phase,end,dist,outside);
+  gl_FragColor=all(lessThanEqual(abs(shafts),vec4(65504.)))?shafts:vec4(0.,end,dist,0.);
 }
 `
 export const composite=/* glsl */`
@@ -91,9 +93,13 @@ uniform bool uStill,uReproject;
 uniform mat4 uPreviousClip;
 uniform float uHistoryWeight,uAir;
 ${rainGlass}
+// RGBA16F history feeds both bloom and the next frame. A zero blend
+// weight cannot discard NaN, so reject damaged samples before arithmetic.
+bool validSample(vec4 v){return !any(isnan(v))&&!any(isinf(v));}
 float rangeFromDepth(float x){return uClip.x*uClip.y/(uClip.y-x*(uClip.y-uClip.x));}
 void main(){
   vec4 raw=texture(uScene,st);
+  if(!validSample(raw))raw=vec4(0.,0.,0.,1.);
   vec3 c=raw.rgb;
   float outside=1.-smoothstep(.425,.941,raw.a);
   if(outside>.01&&uWet>.001){
@@ -119,7 +125,7 @@ void main(){
   c*=exp(-uAir*.014*center.y*ratio);
   vec3 ambient=vec3(.055,.058,.061)*uSky+vec3(.054,.034,.021)*uLamp;
   vec2 edge=min(uEye.xz-labLimits.xy,labLimits.zw-uEye.xz);
-  float lab=smoothstep(-.15,1.09,edge.x)*smoothstep(-.14,.32,edge.y);
+  float lab=(1.-smoothstep(2.85,3.15,uEye.y))*smoothstep(-.15,1.09,edge.x)*smoothstep(-.14,.32,edge.y);
   ambient=mix(ambient,vec3(.012,.036,.042)*uBio+vec3(.063,.043,.027)*uWork,lab);
   c+=ambient*(1.-exp(-.027*center.y*ratio))*uAir;
   c+=uPower*vec3(1.,.92,.76)*(.0084*uAir*mist)*ratio*(1.-.674*outside);
@@ -127,7 +133,10 @@ void main(){
   c+=vec3(1.,.559,.249)*uWork*uAir*.237*max(0.,-center.w)*ratio;
   // The spare half-float stores previous eye depth in walking mode.
   // Progressive photos use that same channel for the second moment.
-  vec4 info=vec4(c,uStill?sq(luma(c)):dist);
+  if(!validSample(vec4(c,dist)))c=raw.rgb;
+  c=clamp(c,0.,65504.);
+  // Keep the second moment within half-float range even on bright emitters.
+  vec4 info=vec4(c,uStill?min(65504.,sq(luma(c))):dist);
   // Subpixel jitter converges on static parts of the room. Keep a much
   // shorter history on wind-blown leaves and the moving tentacles in glass.
   float reactive=max(outside,smoothstep(1.13,1.44,raw.a));
@@ -140,6 +149,7 @@ void main(){
     vec2 uv=clip.xy/max(.0001,clip.w)*.5+.5;
     if(clip.w>0.&&max(abs(uv.x-.5),abs(uv.y-.5))<.4995){
       vec4 prev=texture(uHistory,uv);
+      if(!validSample(prev))prev=info;
       float wanted=clip.w*dist;
       float matchZ=1.-smoothstep(.006,.026,abs(prev.a-wanted)/(.453+wanted));
       float speed=length((uv-st)*vec2(textureSize(uScene,0)));
@@ -153,10 +163,10 @@ void main(){
     }
   }else if(history>0.){
     vec4 prev=texture(uHistory,st);
-    info=mix(info,prev,history);
+    if(validSample(prev))info=mix(info,prev,history);
     if(!uStill)info.a=dist;
   }
-  gl_FragColor=info;
+  gl_FragColor=validSample(info)?info:vec4(c,0.);
 }
 `
 // A guide made from the first two moments of the *unfiltered* samples

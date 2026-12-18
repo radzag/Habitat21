@@ -1,3 +1,4 @@
+import {UPPER} from '../scene/upper-plan.js'
 import {pathShader} from './paths.js'
 import {driftGLSL} from '../scene/drift.js'
 import {ROOMS,BIO,STORE,BOUNDS} from '../scene/plan.js'
@@ -214,8 +215,9 @@ export const reflections=/* glsl */`
 uniform bool uCapture;
 ${ROOMS.map(r=>'uniform samplerCube uProbe'+r.id+';').join('\n')}
 vec3 projected(vec3 pos,vec3 ray,vec4 b){
+  pos.y-=step(${gl(UPPER.y-.015)},pos.y)*${gl(UPPER.y)};
   vec3 wall=mix(vec3(b.x,0.,b.y),vec3(b.z,2.88,b.w),step(vec3(0.),ray));
-  vec3 d=(wall-pos)/(ray+vec3(1.e-8));
+  vec3 d=abs(wall-pos)/max(abs(ray),vec3(1.e-8));
   vec3 center=vec3((b.x+b.z)*.5,1.43,(b.y+b.w)*.5);
   return pos+ray*max(.001,min(min(d.x,d.y),d.z))-center;
 }
@@ -521,7 +523,7 @@ void main(){
     vec3 env=environment(pos,bounced,rough);
     if(type==2&&face.y>.94&&pos.y<.03&&uMirrorValid&&!uReflecting){
       vec4 q=uMirror*vec4(pos,1.);
-      vec2 tex=q.xy/q.w*.5+.5;
+      vec2 tex=q.xy/max(q.w,.00001)*.5+.5;
       tex+=n.xz*.106;
       float edgeFade=1.-smoothstep(.415,.496,max(abs(tex.x-.5),abs(tex.y-.5)));
       float level=clamp(.711+rough*8.15,1.45,6.3);
@@ -533,7 +535,7 @@ void main(){
     }
     if(type==18&&pos.y<2.92&&face.y>.94&&uBenchValid&&!uReflecting){
       vec4 q=uBenchProjection*vec4(pos,1.);
-      vec2 tex=.5+.5*q.xy/q.w+n.xz*.052;
+      vec2 tex=.5+.5*q.xy/max(q.w,.00001)+n.xz*.052;
       float fade=1.-smoothstep(.434,.5,max(abs(tex.x-.5),abs(tex.y-.5)));
       float mip=clamp(.61+rough*12.7,1.05,5.);
       vec3 mirror=textureLod(uBenchMap,tex,mip).rgb;

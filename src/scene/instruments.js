@@ -7,7 +7,7 @@ export function lampDot(g,x,y,z,color,r=.006){
   g.cyl(color,x,y,z+r*.56,r,r*.75,'z',8,r*.8)
 }
 export function knob(g,x,y,z,r=.02,m=M.charcoal,angle=g.random(-2,2)){
-  g.cyl(M.gunmetal,x,y,z,r*1.19,.009,'z',14)
+  g.cyl(M.gunmetal,x,y,z-.004,r*1.19,.017,'z',14)
   g.cyl(m,x,y,z+r*.53,r,r,'z',16,r*.92)
   g.cyl(m,x,y,z+r*1.065,r*.915,.003,'z',14,r*.84)
   g.at(x,y,z+r*1.07,[0,0,angle],()=>{
@@ -30,7 +30,7 @@ export function button(g,x,y,z,w,h,m){
 }
 export function dial(g,x,y,z,r,id) {
   g.at(x,y,z,()=>{
-    g.cyl(M.black,0,0,.006,r,.021,'z',24)
+    g.cyl(M.black,0,0,.003,r,.027,'z',24)
     g.cyl(M.steel,0,0,.017,r*.93,.009,'z',24)
     g.cyl(M.charcoal,0,0,.023,r*.88,.009,'z',24)
     const a=r*.804
@@ -79,6 +79,27 @@ export function terminal(g,w,id,m=M.putty,buttons=true){
   fasten(g,w*.914,h*.858,.014,.005,.021,.022,M.steel)
   g.text(M.parchment,-.098*w,-h*.372,.014,w*.356,h*.052,id%2?'WIDMO  /  4.0':'ASTER    14','ink')
 }
+// Tilt the monitor around its rear feet. Its two front supports span the
+// remaining distance to the worktop, independent of screen size and yaw.
+export function tabletopCRT(g,x,top,z,w,id,m,tilt=-.06,yaw=0) {
+  const d=.69*w,bottom=.748*w*.488+.0145
+  const c=Math.cos(tilt),s=Math.sin(tilt)
+  const y=bottom*c-d*.9015*s+.001
+  g.at(x,top,z,[0,yaw,0],()=>{
+    g.at(0,y,0,[tilt,0,0],()=>terminal(g,w,id,m))
+    for(const k of both)for(const t of [-.235,-.821]){
+      const gap=y-bottom*c-s*d*t+.006
+      g.cyl(M.black,k*w*.287,gap/2,-s*bottom+c*d*t,.036*w,gap,'y',10)
+    }
+  })
+}
+const keyRows=[
+  'Esc 1 2 3 4 5 6 7 8 9 0 − + ← Del',
+  'Tab Q W E R T Y U I O P [ ] / ↑',
+  'Ctrl A S D F G H J K L : ; ↵ • ↓',
+  '⇧ Z X C V B N M , . ? ⇧ ← → OK',
+  'Fn Alt ◇ _ _ _ _ _ _ _ ◇ Alt 1 2 3'
+].map(row=>row.split(' '))
 export function keyboard(g,w=.466,body=M.bone,key=M.putty){
   const h=w*.408
   g.box(body,0,.014,0,w,.028,h,.009)
@@ -89,8 +110,10 @@ export function keyboard(g,w=.466,body=M.bone,key=M.putty){
     const space=j===4&&i===3
     const x=(i-7+(j%2)*.21+(space?3:0))*dx
     const m=i===14&&j===3?M.orange:(j===0||i>11||j===4?M.ash:key)
-    g.box(m,x,.037,(j-2)*h*.16,(space?6.86:.88)*dx,.015,dx*.929,.0019)
-    if(g.random()>.27)g.box(M.slate,x-.004,.0447,(j-2)*h*.16-.003,.004,.00075,.0022)
+    const dark=m===M.charcoal||m===M.rubber||m===M.ash
+    const cap=dark?M.bluegray:m
+    const label=space?null:g.sign(keyRows[j][i],dark?'black':'ink',1)
+    g.box(M.tint(cap,g.random(.95,1.02)),x,.0368,(j-2)*h*.16,(space?6.86:.88)*dx,.015,h*.143,.0022,null,label?{2:label}:{})
   }
 }
 function toggles(g,w,h,z,n=8){
@@ -102,7 +125,7 @@ function toggles(g,w,h,z,n=8){
     g.box(on?M.ledRed:M.unlit,x,h*.193,z+.01,.013,.007,.006)
     if(i%4===0)g.box(M.steel,x-gap*.5,0,z+.014,.004,h*.526,.019)
   }
-  g.text(M.parchment,0,-h*.418,z+.006,w*.70,h*.103,' 1R   2R   3R   4R      AUX.     02   03   04','black')
+  g.text(M.parchment,0,-h*.418,z+.0009,w*.70,h*.103,' 1R   2R   3R   4R      AUX.     02   03   04','black')
 }
 function bargraph(g,w,h,z) {
   g.box(M.rubber,0,-.004,z+.008,w*.849,h*.678,.02,.004)
@@ -112,7 +135,7 @@ function bargraph(g,w,h,z) {
       w*((i-6)*.032-.112),h*(j-1)*.157,z+.021,.010,h*.108,.008)
   }
   knob(g,w*.249,0,z+.018,w*.061)
-  g.text(M.ivory,w*.253,-h*.242,z+.019,w*.112,.012,'LVL','black')
+  g.text(M.ivory,w*.366,-h*.189,z+.019,w*.091,.012,'LVL','black')
 }
 function meters(g,w,h,z,row){
   const count=w>.48?3:2
@@ -142,9 +165,9 @@ function radio(g,w,h,z){
   const y=h*.018
   g.box(M.black,-.031*w,y,z+.013,w*.535,h*.48,.023,.005)
   g.text(M.ledAmber,-.033*w,y,z+.026,w*.44,h*.317,'143.625','black')
-  knob(g,w*.349,0,z+.01,h*.204,M.black)
-  for(const k of both)button(g,-w*.386,k*h*.114,z+.004,.024,.021,k>0?M.red:M.putty)
-  g.text(M.parchment,-.028*w,-h*.362,z+.003,w*.254,.014,'UKF   /   MHz','ink')
+  knob(g,w*.349,0,z+.006,h*.204,M.black)
+  for(const k of both)button(g,-w*.386,k*h*.114,z+.0002,.024,.021,k>0?M.red:M.putty)
+  g.text(M.parchment,-.028*w,-h*.362,z+.0009,w*.254,.014,'UKF   /   MHz','ink')
 }
 export function unit(g,x,y,z,w,h,kind,name,m=M.bone,index=0) {
   g.at(x,y,z,()=>{
@@ -162,7 +185,7 @@ export function unit(g,x,y,z,w,h,kind,name,m=M.bone,index=0) {
     if(kind==='screen'){
       const size=Math.min(w*.649,h*.939)
       screen(g,-w*.081,-.025*h,front+.006,size,index%16,M.black)
-      knob(g,w*.338,-h*.181,front+.009,w*.052,M.black)
+      knob(g,w*.338,-h*.181,front+.006,w*.052,M.black)
       for(let j=0;j<3;j++)button(g,w*.333,j*h*.087,front+.002,.034,h*.046,j===0?M.red:j===2?M.steel:M.ledGreen)
     }
     if(kind==='row'){

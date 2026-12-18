@@ -20,7 +20,7 @@ export function hatch(g,z,labels) {
         if(Math.sin(a)<-.93)return
         g.box(i%4===0?M.steel:M.bone,0,0,.218,.088,.012,.008)
         screw(g,-.051,0,.221,.015,M.gunmetal,false)
-        screw(g,.028,.026,.223,.008,M.pewter)
+        screw(g,.028,.026,.218,.008,M.pewter)
         if(i%4===2){
           g.box(M.charcoal,-.016,0,.245,.178,.105,.05,.01)
           g.box(M.steel,-.016,0,.277,.15,.074,.037,.008)
@@ -33,8 +33,8 @@ export function hatch(g,z,labels) {
           g.box(M.sand,0,0,0,.22,.94,.045,.02)
           handle(g,0,0,.023,.61,.112,.026,M.orange,true)
           for(const j of both)g.box(M.gunmetal,0,.30*j,.036,.12,.068,.018,.006)
-          g.box(M.steel,0,-.55,.01,.235,.097,.022,.005)
-          g.text(M.white,0,-.55,.022,.204,.062,'RYGIEL   '+(i<0?'L':'P'),'red')
+          g.box(M.steel,0,-.54,.043,.218,.094,.045,.005)
+          g.text(M.white,0,-.54,.0665,.198,.056,'RYGIEL   '+(i<0?'L':'P'),'red')
         })
         g.at(1.63*i,.828,.125,()=>{
           g.box(M.ash,0,0,0,.46,.39,.054,.012)
@@ -54,8 +54,14 @@ export function hatch(g,z,labels) {
         g.box(M.gunmetal,i*1.41,-1.16,.144,1.23,.155,.066,.015)
         g.box(M.bone,i*1.41,-1.15,.178,1.22,.135,.026,.008)
         g.box(M.putty,i*1.54,1.27,.125,.815,.243,.059,.014)
-        for(let j=0;j<3;j++)
-          g.rod(j===1?M.rust:M.gunmetal,[i*1.78+j*.056,-.322,.167],[i*1.78+j*.056,.594,.167],.02)
+        // Three conduits share two bolted wall saddles. Keep the mirrored
+        // side clear of the latch and enter the two junction boxes.
+        for(const y of [-.365,.663])g.box(M.ash,i*1.776,y,.146,.204,.085,.081,.008)
+        for(let j=-1;j<=1;j++){
+          const x=i*(1.776+j*.056)
+          g.cyl(j===0?M.rust:M.gunmetal,x,.15,.169,.02,1.023,'y',10)
+          for(const y of [-.316,.614])g.cyl(M.steel,x,y,.169,.024,.038,'y',10)
+        }
       }
       g.box(M.charcoal,0,1.326,.214,.792,.152,.073,.018)
       g.text(M.parchment,0,1.33,.252,.732,.107,labels[dir<0?0:1],'black')
@@ -72,7 +78,10 @@ export function hatch(g,z,labels) {
           const a=(.039+j*.134),r=1.467+k*.032+.03*Math.sin(j*1.5)
           pts.push([side*r*Math.cos(a),r*Math.sin(a)-.02,.198+k*.006])
         }
-        g.tube([M.black,M.ash,M.bone,M.rust][k],pts,.0105+k*.0015,28,8)
+        const [x,y]=pts[0],[tx,ty]=pts[8]
+        pts.unshift([x,y-.071,.141])
+        pts.push([tx-.045*side,ty+.023,.105])
+        g.tube([M.black,M.ash,M.bone,M.rust][k],pts,.0105+k*.0015,32,8)
       }
     }))
     g.section('Kołnierz',()=>{
@@ -173,12 +182,13 @@ function ceiling(g,r){
         fasten(g,.9,step,.025,.009,.033,.033,M.gunmetal)
         if((i*3+j+id)%4===1) {
           louvres(g,M.oat,.03,0,.031,.408,.257,17)
-          g.text(M.parchment,.006,-.177,.027,.192,.035,'WYCIĄG  /  '+(i+12),'red')
+          g.text(M.parchment,.006,-.177,.0255,.192,.035,'WYCIĄG  /  '+(i+12),'red')
         }else if(g.random()<.54){
-          g.box(M.sand,.15,0,.047,.407,.346,.05,.017)
-          g.box(M.putty,.15,0,.077,.376,.322,.016,.006)
-          for(const k of both)g.box(M.ash,.15+k*.14,0,.09,.021,.361,.018,.005)
-          g.text(M.parchment,.154,.07,.086,.153,.033,'SEP-'+(i+24))
+          const x=j===0?.15:-j*.224
+          g.box(M.sand,x,0,.047,.407,.346,.05,.017)
+          g.box(M.putty,x,0,.077,.376,.322,.016,.006)
+          for(const k of both)g.box(M.ash,x+k*.14,0,.09,.021,.361,.018,.005)
+          g.text(M.parchment,x+.004,.07,.086,.153,.033,'SEP-'+(i+24))
         }
       })
     }
@@ -192,7 +202,9 @@ function ceiling(g,r){
     for(let j=0;j<=count;j++)g.cyl(M.gunmetal,k*1.823,.171,j*step-span/2,.078,.049,'z',16)
     for(let i=0;i<count;i++)g.at(0,0,(i+.5)*step-span*.5,()=>{
       g.cyl(M.darkBronze,k*1.942,2.25,0,.069,.034,'z',12)
-      g.at(k*1.669,2.641,0,[0,0,k*.73],()=>{
+      // The bevel descends from the ceiling into the outer wall. Its
+      // work lights face the aisle, clear of the upper cabinet doors.
+      g.at(k*1.669,2.641,0,[0,0,-k*.73],()=>{
       g.box(M.oat,0,0,0,.991,.107,step-.003,.009)
       g.box(M.bone,0,-.064,0,.932,.038,step-.034,.01)
       if((i+id+(k>0?1:0))%3===0){
@@ -223,6 +235,8 @@ function ceiling(g,r){
 }
 function sunshades(g,w,h,kind){
   const n=kind===1?10:17
+  for(const k of both)for(const j of both)
+    g.box(M.gunmetal,k*w*.417,j*(h*.5+.018),-.22,.059,.053,.092,.006)
   for(const k of both)g.box(M.gunmetal,k*w*.417,0,-.243,.025,h+.05,.028)
   for(const k of both)g.box(M.pewter,0,k*h*.439,-.244,w+.018,.031,.043)
   // Narrow external slats leave long, coloured shadows on the deck.
@@ -366,7 +380,7 @@ function endCap(g,r){
       for(let j=0;j<4;j++)g.at(k*1.686,(j-1.5)*.546,.126,()=>{
         g.box(M.bone,0,0,0,.495,.541,.067,.011)
         fasten(g,.47,.533,.036)
-        if(j===0||j===3)louvres(g,M.putty,0,.016,.047,.345,.258)
+        if(j===0||j===3)louvres(g,M.putty,0,.016,.037,.345,.258)
         else handle(g,-.143*k,0,.029,.234,.046,.014,M.steel,true)
       })
       for(let j=0;j<3;j++){
@@ -394,14 +408,22 @@ function endCap(g,r){
       if(i%3===0)g.box(M.gunmetal,-.143,0,.184,.416,.039,.037,.008)
     })
     for(const k of both){
-      handle(g,k*.848,0,.188,.541,.065,.022,M.orange,true)
-      g.box(M.black,k*.334,.026,.153,.369,.672,.036,.029)
-      louvres(g,M.slate,k*.334,.026,.175,.331,.61,20)
+      handle(g,k*.848,0,.171,.541,.065,.022,M.orange,true)
+      g.box(M.black,k*.387,.026,.153,.303,.632,.036,.022)
+      louvres(g,M.slate,k*.387,.026,.175,.272,.591,20)
     }
     g.cyl(M.pewter,0,0,.159,.217,.092,'z',32)
     g.cyl(M.gunmetal,0,0,.221,.142,.043,'z',32)
-    g.text(M.white,0,.775,.176,.574,.089,'ZAMKNIĘCIE  /  '+r.id,'black')
-    g.text(M.white,0,-.764,.176,.384,.059,'UWAGA  •  28 V','warning')
+    g.cyl(M.steel,0,0,.252,.069,.061,'z',8)
+    around(g,.181,12,()=>screw(g,0,0,.207,.012,M.gunmetal,false))
+    for(let i=0;i<3;i++)g.at(0,0,.285,[0,0,i*TAU/3+.61],()=>{
+      g.rod(M.pewter,[.05,0,-.024],[.197,0,.046],.013)
+    })
+    g.torus(M.rust,0,0,.33,.198,.018,'z',36,9)
+    g.cyl(M.nickel,0,0,.287,.025,.02,'z',8)
+    g.block(0,.248,.466,.217)
+    g.text(M.white,0,.775,.172,.574,.089,'ZAMKNIĘCIE  /  '+r.id,'black')
+    g.text(M.white,0,-.764,.172,.384,.059,'UWAGA  •  28 V','warning')
     g.block(0,.134,3.46,.268)
   }))
 }

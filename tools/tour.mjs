@@ -7,13 +7,13 @@ import {inspect} from '../tests/browser.mjs'
 import {soundtrack} from '../tests/sound.mjs'
 import {station} from '../src/scene/station.js'
 import {roomAt} from '../src/scene/plan.js'
-import {slide} from '../src/walk.js'
+import {slide,walkable} from '../src/walk.js'
 
 const shots=[
   // Seconds, camera at start and end [x, eye, z, yaw, pitch, zoom].
   [5.4,[.177,1.44,-7.351,.615,-.041,0],[-.424,1.505,-8.262,.042,-.021,.17]],
   [3.7,[-.906,1.46,-3.777,1.704,-.102,.07],[-1.123,1.557,-3.033,1.425,.031,.18]],
-  [4.5,[.017,1.363,2.053,.052,-.08,.085],[-.038,1.442,-1.323,-.119,-.042,0]],
+  [4.5,[.017,1.363,1.32,.052,-.08,.085],[-.038,1.442,-1.323,-.119,-.042,0]],
   [5.9,[-.454,1.416,-4.504,-1.556,-.036,.092],[3.673,1.37,-4.548,-1.59,-.068,0]],
   [4.1,[3.243,1.267,-3.958,-2.712,-.168,.147],[4.052,1.394,-3.81,-3.454,-.36,.063]],
   [2.8,[5.147,1.397,-4.053,-3.064,-.208,.142],[5.65,1.345,-3.789,-3.393,-.118,.224]],
@@ -45,7 +45,7 @@ function check(){
     const f=frame(i/30)
     const p={...(prev?.id===f.id?prev:f)}
     slide(p,f.x-p.x,f.z-p.z,obstacles)
-    if(roomAt(f.x,f.z)<0||Math.hypot(p.x-f.x,p.z-f.z)>.001){
+    if(roomAt(f.x,f.z)<0||!walkable(f.x,f.z,obstacles)||Math.hypot(p.x-f.x,p.z-f.z)>.001){
       console.warn(`Check camera path of shot ${f.id} at ${(i/30).toFixed(2)}s, expected (${f.x}, ${f.z}), collision at (${p.x}, ${p.z})`)
       return false
     }

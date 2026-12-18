@@ -1,8 +1,8 @@
 import {PI,TAU,H,V} from './forge.js'
 import {both,handle,screw,fasten,around,circle,louvres,wireLoom} from './metal.js'
-import {dial,terminal,screen,unit,rack,keyboard,knob,button,lampDot,toggle} from './instruments.js'
+import {dial,tabletopCRT,screen,unit,rack,keyboard,knob,button,lampDot,toggle} from './instruments.js'
 import {desk,print,mug,papers,book,thermos,cans,pens,locker,drawers,caseBox,pouch,lamp} from './props.js'
-import {FRONT,LAB,SIDE} from './plan.js'
+import {FRONT,LAB,SIDE,BRIDGE_POD} from './plan.js'
 import {hanging} from './lab.js'
 import * as M from './materials.js'
 const mid=(FRONT+LAB)/2
@@ -30,13 +30,13 @@ export function cushion(g,m,w,h,d,r,flutes=0) {
   }
 }
 function chair(g){
-  g.cyl(M.black,0,.03,0,.303,.054,'y',42)
+  g.cyl(M.black,0,.03,0,.303,.06,'y',42)
   g.cyl(M.steel,0,.056,0,.271,.028,'y',42,.213)
   g.cyl(M.gunmetal,0,.087,0,.21,.057,'y',32,.122)
   g.cyl(M.nickel,0,.25,0,.065,.336,'y',24)
   for(let i=0;i<8;i++)g.cyl(M.black,0,.121+i*.018,0,.088,.015,'y',22,.091)
   g.at(0,.062,0,[-H,0,0],()=>around(g,.24,10,()=>screw(g,0,0,0,.012,M.gunmetal,false)))
-  g.torus(M.nickel,0,.187,-.019,.299,.0125,'y',36,8)
+  g.torus(M.nickel,0,.187,0,.299,.0125,'y',36,8)
   for(let i=0;i<4;i++)g.at(0,0,0,[0,H*i,0],()=>g.rod(M.pewter,[0,.169,0],[.302,.184,0],.011))
   g.box(M.charcoal,0,.398,0,.471,.106,.432,.032)
   g.box(M.darkHide,0,.459,-.017,.612,.074,.58,.033)
@@ -49,7 +49,7 @@ function chair(g){
     g.rod(M.gunmetal,[x,.432,.094],[x*1.234,.717,.055],.026,10)
     g.box(M.pewter,x*1.235,.721,-.055,.084,.037,.409,.017)
     g.box(M.darkHide,x*1.235,.755,-.055,.097,.064,.43,.029)
-    g.rod(M.steel,[x,.375,.023],[x*1.36,.355,.056],.009,8)
+    g.rod(M.steel,[x*.807,.375,.023],[x*1.36,.355,.056],.009,8)
     g.cyl(M.black,x*1.406,.36,.056,.019,.082,'x',12)
   }
   g.at(0,.571,.214,[.207,0,0],()=>{
@@ -72,16 +72,17 @@ function chair(g){
     g.box(M.gunmetal,0,.323,.127,.372,.315,.019,.009)
     g.box(M.leather,0,.325,.141,.327,.282,.018,.008)
     g.text(M.white,0,.419,.152,.173,.038,'HABITAT   21','black')
-    g.at(0,.266,.156,[0,0,-.015],()=>pouch(g,.288,.139,.079,M.webbing,''))
+    g.at(0,.266,.149,[0,0,-.015],()=>pouch(g,.288,.139,.079,M.webbing,''))
     handle(g,0,.509,.105,.214,.073,.013,M.nickel)
   })
 }
 function observatory(g) {
   // Inclined equipment shelf, independently fastened bays and wrist rest.
   g.box(M.charcoal,0,.899,-.061,2.496,.329,.451,.026)
-  g.box(M.slate,0,.842,.091,2.487,.182,.431,.027)
-  g.box(M.darkHide,0,.851,.398,2.551,.077,.094,.038)
-  g.at(0,1.017,.134,[-.591,0,0],()=>{
+  g.box(M.slate,0,.81,.106,2.487,.085,.455,.018)
+  g.box(M.gunmetal,0,.797,.419,2.514,.029,.141,.009)
+  g.box(M.darkHide,0,.836,.47,2.551,.077,.092,.036)
+  g.at(0,1.054,.078,[-.591,0,0],()=>{
     g.box(M.sand,0,0,-.021,2.529,.468,.088,.024)
     g.at(0,0,.041,()=>unit(g,0,0,0,.601,.426,'screen','DOLINA   /   SEKTOR I',M.charcoal,0))
     g.at(-.588,0,.041,()=>unit(g,0,0,0,.551,.426,'screen','NASŁUCH',M.charcoal,3))
@@ -89,16 +90,16 @@ function observatory(g) {
     for(const i of both){
       const x=1.054*i
       g.box(M.basalt,x,0,.044,.357,.419,.039,.006)
-      dial(g,x-.083,.081,.064,.077,i<0?3:2)
-      dial(g,x+.083,.081,.064,.077,i<0?1:9)
+      dial(g,x-.083,.081,.063,.077,i<0?3:2)
+      dial(g,x+.083,.081,.063,.077,i<0?1:9)
       for(let j=0;j<5;j++){
         const s=x+(j-2)*.061
         const color=j%3===0?M.red:M.black
-        toggle(g,s,-.102,.067,color,j%3===1)
+        toggle(g,s,-.102,.0635,color,j%3===1)
         lampDot(g,s,-.049,.066,j%3===0?M.ledAmber:M.unlit)
-        g.text(M.ivory,s,-.168,.068,.047,.015,'P-'+(j+4),'black')
+        g.text(M.ivory,s,-.168,.0644,.047,.015,'P-'+(j+4),'black')
       }
-      g.text(M.white,x,.181,.068,.221,.021,i<0?'TEMP.   /   °C':'WILGOTNOŚĆ','black')
+      g.text(M.white,x,.181,.0644,.221,.021,i<0?'TEMP.   /   °C':'WILGOTNOŚĆ','black')
     }
     for(const k of both)handle(g,.878*k,.014,.026,.284,.081,.013,M.steel,true)
   })
@@ -110,7 +111,7 @@ function observatory(g) {
     }
     for(let i=0;i<9;i++)for(let j=0;j<3;j++){
       const mat=[M.bone,M.ash,M.ash,M.ivory,M.black,M.charcoal,M.ash,M.pewter,M.red][i]
-      button(g,(i-4)*.048,(j-1)*.051,.028,.038,.037,mat)
+      button(g,(i-4)*.048,(j-1)*.051,.0245,.038,.037,mat)
     }
   })
 }
@@ -118,15 +119,17 @@ function consoleDeck(g) {
   g.at(0,0,FRONT+.681,()=>{
     desk(g,2.634,.802,.899,M.sand)
     for(const i of both)g.at(i*.916,.071,-.011,()=>{
+      g.box(M.gunmetal,0,-.038,0,.475,.071,.556,.009)
       g.box(M.oat,0,.313,0,.54,.633,.724,.025)
       g.box(M.bone,0,.314,.344,.521,.627,.044,.01)
       louvres(g,M.ash,0,.382,.372,.417,.289,18)
-      g.text(M.white,0,.164,.371,.211,.052,i<0?'KANAŁ  A':'KANAŁ  B','red')
+      g.text(M.white,0,.164,.367,.211,.052,i<0?'KANAŁ  A':'KANAŁ  B','red')
       g.rod(M.black,[0,0,.365],[0,.089,.382],.023,10)
     })
     observatory(g)
     g.tube(M.rubber,[[-.622,.417,-.27],[-.374,.352,-.235],[-.144,.103,-.183],[.164,.123,-.141],[.494,.529,-.288],[.663,.64,-.336]],.025,22,10)
     for(const k of both){
+      g.box(M.charcoal,k*.204,.012,.124,.198,.026,.29,.007)
       g.box(M.gunmetal,k*.204,.122,.105,.179,.235,.224,.017)
       g.at(k*.204,.19,.237,[-.594,0,0],()=>{
         g.box(M.pewter,0,0,0,.174,.241,.029,.009)
@@ -135,19 +138,22 @@ function consoleDeck(g) {
     }
   })
   for(const k of both){
-    g.at(1.48*k,0,FRONT+.68,[0,-.285*k,0],()=>{
-      g.box(M.gunmetal,0,.562,0,.476,1.074,.744,.026)
-      g.box(M.bone,0,.624,.364,.453,.891,.049,.015)
-      louvres(g,M.sage,0,.636,.392,.357,.376,16)
-      g.at(0,1.306,.137,[-.221,0,0],()=>{
-        g.box(M.bone,0,0,-.188,.497,.534,.433,.026)
+    g.at(BRIDGE_POD.x*k,0,BRIDGE_POD.z,[0,-BRIDGE_POD.yaw*k,0],()=>{
+      const {face}=BRIDGE_POD
+      g.box(M.slate,0,.023,0,.45,.05,.492,.012)
+      g.box(M.gunmetal,0,.562,0,.476,1.074,.512,.026)
+      g.box(M.bone,0,.624,face-.0245,.453,.891,.049,.015)
+      louvres(g,M.sage,0,.636,face+.0035,.357,.376,16)
+      g.at(0,1.306,.121,[-.221,0,0],()=>{
+        g.box(M.bone,0,0,-.127,.497,.534,.311,.026)
         unit(g,0,.103,.038,.463,.287,'dial','CZUJNIK     /     '+(k<0?'X':'Y'),M.slate,k<0?1:3)
         unit(g,0,-.13,.038,.463,.169,'toggle','ZASILANIE',M.putty)
       })
-      g.block(0,.062,.609,.927)
+      g.block(0,.025,.594,.646)
+      g.box(M.ash,-.099*k,2.411,-.327,.267,.119,.23,.012)
       for(let i=0;i<3;i++){
-        const x=i*.042
-        const pts=[[x,1.527,.044],[x+.011,1.721,.081],[x+.024,1.922,.116],[x-.027,2.199,.045],[x-.154*k,2.30,-.138],[x-.231*k,2.417,-.368]]
+        const x=(i-1)*.042
+        const pts=[[x,1.527,.024],[x+.011,1.721,.081],[x+.024,1.922,.116],[x-.027,2.199,.045],[x-.089*k,2.30,-.138],[x-.102*k,2.41,-.239]]
         g.tube([M.black,M.ash,M.cream][i],pts,.014,21,8)
       }
     })
@@ -155,8 +161,9 @@ function consoleDeck(g) {
 }
 function starboard(g) {
   g.at(SIDE,0,mid,[0,-H,0],()=>{
-    g.at(-1.154,.218,.532,()=>{
-      rack(g,.829,[
+    g.at(-1.041,.218,.532,()=>{
+      g.box(M.gunmetal,0,.808,-.386,.547,2.051,.235,.018)
+      rack(g,.592,[
         [.172,'vent','REC   /  A',M.ash],
         [.42,'screen','ORIENTACJA',M.olive,6],
         [.182,'graph','BAT.  1/2',M.slate],
@@ -165,21 +172,23 @@ function starboard(g) {
         [.154,'row','ZAWORY',M.slate],
         [.388,'blank','FILTR    03',M.ash]
       ])
-      g.block(0,-.211,.842,.568)
+      g.block(0,-.211,.612,.568)
     })
     g.at(-.217,0,.638,()=>{
-      desk(g,1.011,.854,.73,M.bone)
-      g.at(-.251,.002,.033,()=>drawers(g,.412,.759,.647,M.putty,2))
-      g.at(.122,1.117,-.061,[-.068,-.129,0],()=>terminal(g,.608,9,M.bone))
-      g.at(.053,.859,.232,[0,.05,0],()=>keyboard(g,.421,M.slate,M.rubber))
+      desk(g,1.011,.854,.73,M.bone,[1])
+      g.at(-.251,0,.033,()=>drawers(g,.412,.761,.647,M.putty,2))
+      tabletopCRT(g,.122,.854,.071,.581,9,M.bone,-.068,-.097)
+      g.at(.053,.854,.232,[0,.05,0],()=>keyboard(g,.421,M.slate,M.rubber))
       papers(g,-.286,.855,.051,-.144,.142,4,8)
-      print(g,-.036,1.102,.044,.113,.117,12,.107)
-      g.at(-.109,1.682,-.334,[0,0,.114],()=>print(g,0,0,0,.438,.331,7))
+      g.tube(M.black,[[-.128,.869,.163],[-.206,.864,.142],[-.248,.864,.063],[-.229,.874,-.032],[-.148,.932,-.054]],.005,16,6)
+      // Clip the small field note to the cabinet beside the CRT.
+      print(g,-.364,1.113,-.365,.143,.169,12,.107)
+      g.at(-.109,1.682,-.365,[0,0,.114],()=>print(g,0,0,0,.438,.331,7))
       g.at(.267,1.744,-.365,[0,0,-.073],()=>print(g,0,0,0,.187,.246,10))
       g.box(M.bone,0,1.507,-.439,1.057,1.597,.146,.01)
       g.box(M.sage,0,1.965,-.221,1.028,.051,.502,.006)
-      g.at(-.211,2.164,-.315,()=>pouch(g,.461,.269,.23,M.moss,'KASETY'))
-      g.at(.229,2.154,-.355,()=>pouch(g,.29,.23,.218,M.redBag,'MED'))
+      g.at(-.211,2.123,-.273,()=>pouch(g,.461,.269,.23,M.moss,'KASETY'))
+      g.at(.229,2.104,-.282,()=>pouch(g,.29,.23,.218,M.redBag,'MED'))
     })
     g.at(1.024,.228,.485,()=>{
       rack(g,1.257,[
@@ -188,16 +197,16 @@ function starboard(g) {
         [.212,'toggle','OBSŁUGA  /  01—10',M.sage]
       ])
       for(const i of both)g.at(i*.313,1.308,-.03,()=>{
-        g.box(M.gunmetal,0,0,-.138,.629,1.127,.329,.024)
+        g.box(M.gunmetal,0,0,-.193,.626,1.127,.329,.024)
         locker(g,.597,1.095,i===1?M.putty:M.bone,i===1?'24':'25')
       })
-      g.at(-.24,1.387,.084,()=>pouch(g,.424,.482,.207,M.canvas,'LIOH   /  04'))
-      g.at(.277,1.321,.037,()=>{
-        print(g,0,.139,.024,.272,.31,5,.048)
-        print(g,.029,-.19,.027,.29,.226,15,-.063)
+      g.at(-.24,1.387,-.007,()=>pouch(g,.424,.482,.207,M.canvas,'LIOH   /  04'))
+      g.at(.277,1.321,-.009,()=>{
+        print(g,0,.139,.001,.272,.31,5,.048)
+        print(g,.029,-.19,.001,.29,.226,15,-.063)
       })
       g.block(0,-.121,1.284,.714)
-      caseBox(g,.302,-.223,.313,.526,.379,.457,M.pine,.023)
+      caseBox(g,.302,-.229,.313,.526,.379,.457,M.pine,.023)
       g.block(.302,.318,.568,.467)
     })
     wireLoom(g,[[1.642,.436,.33],[1.619,1.436,.454],[1.571,2.002,.503],[1.506,2.228,.433],[1.407,2.389,.388],[.37,2.421,.441],[-.037,2.511,.491]],5,.012)
@@ -205,24 +214,25 @@ function starboard(g) {
 }
 function port(g) {
   g.at(-SIDE,0,mid,[0,H,0],()=>{
-    g.box(M.oat,0,.39,.146,2.914,.497,.207,.019)
-    for(let i=0;i<4;i++)g.at((i-1.5)*.711,.427,.25,()=>{
+    g.box(M.oat,-.109,.452,.156,2.675,.372,.184,.019)
+    for(let i=0;i<4;i++)g.at((i-1.5)*.653-.109,.445,.25,()=>{
       if(i===1||i===2)louvres(g,M.ash,0,0,.006,.537,.221,12)
-      else unit(g,0,0,0,.61,.263,i===0?'dial':'patch',i===0?'SIŁOWNIKI':'PNEUMATYKA',M.putty,i+4)
+      else unit(g,0,0,0,.576,.263,i===0?'dial':'patch',i===0?'SIŁOWNIKI':'PNEUMATYKA',M.putty,i+4)
     })
-    g.box(M.pewter,0,.661,.146,2.92,.057,.362,.014)
-    g.cyl(M.bone,0,.778,.426,.024,2.715,'x',16)
-    for(const i of [-1,0,1])g.box(M.gunmetal,i*1.313,.719,.354,.047,.151,.202,.008)
-    for(let i=0;i<4;i++)g.cyl(M.mustard,.88+i*.038,.778,.426,.0248,.014,'x',12)
-    g.block(0,.216,2.846,.431)
+    g.box(M.pewter,-.109,.661,.204,2.687,.057,.251,.014)
+    g.cyl(M.bone,-.287,.778,.426,.024,2.142,'x',16)
+    for(const x of [-1.313,0,.742])g.box(M.gunmetal,x,.719,.354,.047,.151,.202,.008)
+    for(let i=0;i<4;i++)g.cyl(M.mustard,.519+i*.038,.778,.426,.0248,.014,'x',12)
+    g.block(-.083,.216,2.715,.437)
     g.at(-1.659,1.249,.243,()=>{
       g.box(M.ivory,0,0,0,.387,1.889,.32,.022)
       g.box(M.basalt,0,.238,.163,.311,.856,.016,.009)
-      for(let i=0;i<3;i++)dial(g,0,.234+(i-1)*.228,.18,.092,i+4)
-      g.at(.022,-.503,.17,()=>pouch(g,.343,.468,.214,M.orangeBag,'S-01'))
+      for(let i=0;i<3;i++)dial(g,0,.234+(i-1)*.228,.172,.092,i+4)
+      g.at(.022,-.503,.16,()=>pouch(g,.343,.468,.214,M.orangeBag,'S-01'))
       g.block(0,.096,.464,.579)
     })
-    g.at(1.415,.669,.416,[-.235,-.537,0],()=>unit(g,0,0,0,.364,.329,'toggle','PRZYSŁONA',M.bone))
+    g.box(M.gunmetal,1.035,.74,.248,.347,.183,.16,.012)
+    g.at(1.035,.724,.357,[-.369,-.184,0],()=>unit(g,0,0,0,.364,.241,'toggle','PRZYSŁONA',M.bone))
   })
 }
 function overhead(g) {
@@ -237,9 +247,10 @@ function overhead(g) {
       g.tube(M.black,[[k*.799,.053,-.122],[k*.89,.021,-.088],[k*.999,-.094,-.074],[k*1.107,-.113,-.267],[k*1.179,.016,-.417],[k*1.224,.12,-.436]],.028,21,8)
     }
   })
-  hanging(g,1.169,1.948,-9.202,.464,7,M.slate,-.536,.866)
+  hanging(g,.973,1.948,-9.189,.464,7,M.slate,-.536,.866)
   wireLoom(g,[[-.331,2.531,-10.193],[-.34,2.615,-9.614],[-.549,2.773,-9.441],[-.668,2.482,-8.941],[-.867,2.488,-8.439],[-1.152,2.693,-8.193],[-1.223,2.678,-7.172],[-1.361,2.141,-6.733]],5,.012)
   g.at(0,2.783,-7.873,[H,0,0],()=>{
+    g.box(M.gunmetal,0,0,-.098,1.406,.654,.059,.009)
     g.box(M.sage,0,0,0,1.47,.734,.173,.031)
     for(const i of both) {
       g.at(i*.353,0,.087,()=>pouch(g,.623,.618,.161,i===1?M.canvas:M.webbing,i===1?'ZAPAS':'R–02'))

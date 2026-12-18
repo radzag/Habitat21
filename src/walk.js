@@ -2,7 +2,8 @@ import {PORTS,START,roomAt} from './scene/plan.js'
 import {STAIRS,UPPER,inStairLane,isUpperPose,stairBack,upperObstacles} from './scene/upper-plan.js'
 const clamp=(x,low,high)=>Math.max(low,Math.min(x,high))
 const approach=(a,b,k)=>Math.abs(a-b)<.00001?b:a+(b-a)*k
-const R=.229
+export const WALK_RADIUS=.229
+export const CROUCH=.472
 export function deckHeight(x,z){
   let d=Infinity
   for(const port of PORTS){
@@ -12,24 +13,59 @@ export function deckHeight(x,z){
   const t=clamp((.55-d)/.372,0,1)
   return .222*t*t*(3-2*t)
 }
-// Circle / rectangle contacts. Subdivide motion before projecting a step
-// out of penetrations, including when a browser resumes after a dropped frame.
+export function walkable(x,z,obstacles,margin=WALK_RADIUS){
+  for(const [a,b,c,d,pad=0] of obstacles){
+    const dx=Math.max(0,a-x,x-c),dz=Math.max(0,b-z,z-d)
+    if(dx*dx+dz*dz<(margin+pad)**2-1e-12)return false
+  }
+  return true
+}
+
+// Sweep a disc against the four faces and circular corners of each
+// expanded rectangle. Stop at first contact, then slide the remainder
+// along its tangent. This also handles round tanks (zero-size bounds).
 export function slide(p,vx,vz,obstacles) {
-  const count=Math.max(1,Math.ceil(Math.hypot(vx,vz)/.058))
-  for(let i=0;i<count;i++){
-    p.x+=vx/count;p.z+=vz/count
-    for(let pass=0;pass<4;pass++){
-      for(const [x0,z0,x1,z1,pad=0] of obstacles){
-        const radius=R+pad
-        if(p.x<x0-radius||p.z<z0-radius||p.x>x1+radius||p.z>z1+radius)continue
-        const x=p.x-clamp(p.x,x0,x1),z=p.z-clamp(p.z,z0,z1)
-        const d=Math.hypot(x,z)
-        if(d>0&&d<radius){
-          p.x+=x*(radius/d-1)
-          p.z+=z*(radius/d-1)
+  for(let pass=0;pass<6;pass++){
+    const speed2=vx*vx+vz*vz
+    if(speed2<1e-16)return
+    const {x,z}=p
+    let first=1,nx=0,nz=0
+    const left=x+Math.min(0,vx),right=x+Math.max(0,vx)
+    const top=z+Math.min(0,vz),bottom=z+Math.max(0,vz)
+    for(const [a,b,c,d,pad=0] of obstacles){
+      const r=WALK_RADIUS+pad
+      if(right<a-r||left>c+r||bottom<b-r||top>d+r)continue
+      if(vx!==0){
+        const t=((vx>0?a-r:c+r)-x)/vx
+        if(t>=-1e-9&&t<first&&z+t*vz>=b&&z+t*vz<=d){
+          first=Math.max(0,t);nx=vx>0?-1:1;nz=0
         }
       }
+      if(vz!==0){
+        const t=((vz>0?b-r:d+r)-z)/vz
+        if(t>=-1e-9&&t<first&&x+t*vx>=a&&x+t*vx<=c){
+          first=Math.max(0,t);nz=vz>0?-1:1;nx=0
+        }
+      }
+      for(let j=0;j<(a===c&&b===d?1:4);j++){
+        const dx=x-(j&1?c:a),dz=z-(j&2?d:b)
+        const approach=-(dx*vx+dz*vz)
+        if(approach<=0)continue
+        const gap=dx*dx+dz*dz-r*r
+        const discr=approach*approach-speed2*gap
+        if(discr<=0)continue
+        const t=Math.max(0,gap/(approach+Math.sqrt(discr)))
+        if(t>=first)continue
+        first=t
+        nx=(dx+t*vx)/r;nz=(dz+t*vz)/r
+      }
     }
+    if(first===1){p.x+=vx;p.z+=vz;return}
+    const move=Math.max(0,first-1e-7/Math.sqrt(speed2))
+    p.x+=move*vx;p.z+=move*vz
+    const inward=nx*vx+nz*vz
+    vx=(vx-nx*inward)*(1-first)
+    vz=(vz-nz*inward)*(1-first)
   }
 }
 export class Walk {
@@ -107,7 +143,7 @@ export class Walk {
     this.step+=d*5.31
     this.bob=approach(this.bob,d>.0004?this.sway:0,ease)
     if(Math.floor(this.step/Math.PI)>Math.floor(was/Math.PI))this.onStep?.(this.step,fast,down)
-    p.y=START.y+this.floor-this.lower*.472+this.bob*.014*Math.sin(this.step*2)
+    p.y=START.y+this.floor-this.lower*CROUCH+this.bob*.014*Math.sin(this.step*2)
     const room=roomAt(p.x,p.z)
     if(room>=0&&this.room!==room){
       this.room=room

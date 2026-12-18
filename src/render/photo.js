@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {vertex,fragment,fullscreen} from './shaders.js'
-import {collectGeometry} from './hierarchy.js'
+import {collectGeometry,collectParts,refitHierarchy} from './hierarchy.js'
+import {updateColony} from '../scene/drift.js'
 
 function radical(i,base) {
   let w=1,v=0
@@ -63,7 +64,8 @@ export class Photo {
     this.samples=this.tile=0
     this.view.history=0
   }
-  async set(enabled){
+  set(enabled){
+    if(this.enabled===enabled)return this.preparing
     this.enabled=enabled
     this.reset()
     const view=this.view,forest=view.forest
@@ -74,13 +76,30 @@ export class Photo {
       return
     }
     if(view.lighting.auto)view.lighting.set(view.lighting.phase,true)
-    if(!this.foliage)this.foliage={time:view.uniforms.uTime.value,span:forest.material.uniforms.uWindRange.value}
-    forest.frozen=this.foliage
+    // Take a fresh snapshot on each transition into photo mode. K may be
+    // pressed twice while the worker is still building the first tree.
+    const time=view.uniforms.uTime.value
+    forest.frozen={time,span:forest.material.uniforms.uWindRange.value}
+    updateColony(view.uniforms.uPose.value,view.anchors,time)
     forest.update(view.renderer,true)
-    if(this.ready||this.busy)return
+    if(this.busy)return this.preparing
+    this.preparing=this.prepare(forest.frozen)
+    return this.preparing
+  }
+  refit(){
+    const {forest,uniforms}=this.view
+    refitHierarchy(this.hierarchy,collectParts(this.meshes,forest,uniforms.uPose.value))
+    this.material.uniforms.uTree.value.needsUpdate=true
+  }
+  async prepare(snapshot){
+    const view=this.view,forest=view.forest
     this.busy=true
     this.error=''
     try{
+      if(this.ready){
+        this.refit()
+        return
+      }
       const payload=await collectGeometry(this.meshes,forest,view.uniforms.uPose.value)
       if(payload.depth>=32||payload.height>view.renderer.capabilities.maxTextureSize)
         throw new Error('Zbyt duża scena dla tej karty graficznej')
@@ -111,12 +130,16 @@ export class Photo {
       finally{debug.onShaderError=previous}
       const program=view.renderer.properties.get(this.material).currentProgram
       if(failure||program?.diagnostics?.runnable===false)throw new Error('Sterownik nie obsługuje tego modułu')
+      this.hierarchy=payload
+      if(this.enabled&&forest.frozen!==snapshot)this.refit()
       this.ready=true
     }catch(error){
       this.enabled=false
+      this.ready=false
       forest.frozen=null
       this.material?.uniforms.uTree.value.dispose()
       this.material?.dispose()
+      this.hierarchy=this.material=null
       this.error='Tryb foto jest niedostępny na tym urządzeniu.'
       console.warn('Photo mode:',error.message)
     }finally{
@@ -181,13 +204,15 @@ export class Photo {
     s.overrideMaterial=this.depth
     view.sky.visible=false;view.dust.visible=false;view.forest.root.visible=false;view.weather.visible=false
     for(const window of view.windows)window.visible=false
-    r.render(s,c)
-    s.overrideMaterial=null
-    view.sky.visible=true;view.dust.visible=true;view.forest.root.visible=true;view.weather.visible=true
-    for(const window of view.windows)window.visible=true
+    try{view.visibility.render(view,c)}
+    finally{
+      s.overrideMaterial=null
+      view.sky.visible=true;view.dust.visible=true;view.forest.root.visible=true;view.weather.visible=true
+      for(const window of view.windows)window.visible=true
+    }
     for(const m of this.meshes)m.material=this.material
     r.autoClear=false
-    try{r.render(s,c)}
+    try{view.visibility.render(view,c)}
     finally {
       r.autoClear=true
       for(const m of this.meshes)m.material=view.opaque

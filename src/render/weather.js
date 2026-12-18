@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {UPPER,windows} from '../scene/upper-plan.js'
 import {shared} from './shaders.js'
 
 // Drops are short world-space segments integrated over a virtual shutter.
@@ -179,13 +180,44 @@ float seal(vec3 hit,bool side){
   return r-length(max(p,0.))-min(.0,max(p.x,p.y));
 }
 vec3 wetWindow(vec3 c,vec2 screen,vec3 direction){
-  float tx=(-2.167-uEye.x)/min(direction.x,-.00001);
-  float tz=((direction.z<0.?-11.063:5.587)-uEye.z)/(direction.z+.0000001);
-  float d=min(tx,tz);
-  vec3 hit=uEye+d*direction;
-  vec2 plane=vec2(tx<tz?-hit.z:(direction.z<0.?hit.x:-hit.x),hit.y);
+  vec2 plane;
+  float d=8.514,rimDistance=0.;
+  if(uEye.y>${UPPER.y}){
+    // Project each pane along its actual outward normal, including the
+    // side windows over hydroponics. No reciprocal of a grazing direction.
+    // Each record stores the pane centre, signed axis (X=1, Z=2)
+    // and half-width, in metres. Only the upper deck uses this loop.
+    const vec4 panes[${windows.length}]=vec4[](
+      ${windows.map(([x,z,yaw,w])=>{
+        const axis=-Math.round(Math.sin(yaw))-2*Math.round(Math.cos(yaw))
+        return 'vec4('+[x,z,axis,w/2].map(n=>n.toFixed(4)).join(',')+')'
+      }).join(',\n      ')});
+    for(int i=0;i<${windows.length};i++){
+      vec4 pane=panes[i];
+      bool side=abs(pane.z)<1.5;
+      float normal=sign(pane.z);
+      float speed=(side?direction.x:direction.z)*normal;
+      if(speed<=.00001)continue;
+      vec2 toPane=pane.xy-uEye.xz;
+      float t=((side?toPane.x:toPane.y)*normal+.137)/speed;
+      if(t<=0.||t>=d)continue;
+      vec3 point=uEye+t*direction;
+      vec2 offset=vec2(side?point.z-pane.y:point.x-pane.x,point.y-${(UPPER.y+1.51).toFixed(4)});
+      vec2 corner=abs(offset)-vec2(pane.w-.24,.62);
+      float gap=.24-length(max(corner,0.))-min(.0,max(corner.x,corner.y));
+      if(gap>-.08){d=t;plane=offset;rimDistance=gap;}
+    }
+  }else{
+    float tx=(2.167+uEye.x)/max(-direction.x,.00001);
+    float tz=abs((direction.z<0.?-11.063:5.587)-uEye.z)/max(abs(direction.z),.00001);
+    d=min(tx,tz);
+    vec3 hit=uEye+d*direction;
+    plane=vec2(tx<tz?-hit.z:(direction.z<0.?hit.x:-hit.x),hit.y);
+    rimDistance=seal(hit,tx<tz);
+  }
+  if(!(d>0.&&d<8.514))return c;
   float stream,secondary;
-  float edge=1.-smoothstep(-.018,.113,seal(hit,tx<tz));
+  float edge=1.-smoothstep(-.018,.113,rimDistance);
   float storm=smoothstep(.452,1.,uRain);
   vec3 moving=runoff(plane,stream);
   moving+=storm*runoff(plane*vec2(.733,.917)+vec2(3.75,2.48),secondary);

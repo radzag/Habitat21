@@ -8,10 +8,10 @@ import {forestGeometry} from '../src/scene/exterior.js'
 import {START,VIEWS,ROOMS,PORTS,BIO,TANK,REAR,LAB,HALL_VIEW,roomAt} from '../src/scene/plan.js'
 import {Forge,STRIDE,WIDTH} from '../src/scene/forge.js'
 import {POSE_SIZE,updateColony,posedVertices} from '../src/scene/drift.js'
-import {Walk,slide,deckHeight} from '../src/walk.js'
 import {STORE,localPoint} from '../src/scene/plan.js'
 import {STAIRS,UPPER,stairLeft,stairRight} from '../src/scene/upper-plan.js'
 import {stockAt,bays,spacing} from '../src/stock.js'
+import {Walk,slide,deckHeight,walkable} from '../src/walk.js'
 import {collectParts,buildHierarchy} from '../src/render/hierarchy.js'
 
 const meta=JSON.parse(readFileSync('assets/lighting.json','utf8'))
@@ -112,9 +112,7 @@ test('Interior triangles, forest attributes and texture addresses are valid',()=
 test('All starting points and hatch approaches are navigable',()=>{
   for(const pose of [START,HALL_VIEW,...VIEWS]){
     const p={...pose}
-    slide(p,0,0,base.obstacles)
-    assert.equal(p.x,pose.x)
-    assert.equal(p.z,pose.z)
+    assert(walkable(p.x,p.z,base.obstacles))
     assert(ROOMS[roomAt(p.x,p.z)])
   }
   for(const hatch of [LAB,0]){
@@ -230,10 +228,7 @@ test('Fast diagonal movement cannot tunnel through hull or furnishings',()=>{
   for(let i=0;i<410;i++){
     slide(p,2.38*Math.cos(1.71*i),2.88*Math.sin(1.249*i),base.obstacles)
     assert(roomAt(p.x,p.z)>=0,'Outside the habitat '+JSON.stringify(p))
-    for(const [a,b,c,d,pad=0] of base.obstacles){
-      const dx=Math.max(0,a-p.x,p.x-c),dz=Math.max(0,b-p.z,p.z-d)
-      if(Math.hypot(dx,dz)<.217+pad)assert.fail('Collision at '+JSON.stringify(p))
-    }
+    if(!walkable(p.x,p.z,base.obstacles))assert.fail('Collision at '+JSON.stringify(p))
   }
   }
 })
