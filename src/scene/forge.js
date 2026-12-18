@@ -1,5 +1,5 @@
 import { Vector3, Matrix4, Euler, Quaternion, Box3, BufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, TubeGeometry, CatmullRomCurve3, TorusGeometry, SphereGeometry, LatheGeometry, Vector2 } from 'three'
-import {LIQUID} from './materials.js'
+import {LIQUID,COUNTER} from './materials.js'
 export const PI=Math.PI, H=PI/2, TAU=2*PI
 export const V=(...p)=>new Vector3(...p)
 export const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
@@ -10,25 +10,50 @@ class IrradianceAtlas {
   constructor(offline) {
     this.offline=offline
     this.rows=new Map()
+    this.skyline=new Int32Array(WIDTH)
+    if(offline)this.fine=[]
     this.h=0
     this.n=0
     this.samples=offline?new Float32Array(WIDTH*256*6):null
   }
-  slot(w,h) {
-    let row=this.rows.get(h)
-    if(!row||row.x+w>WIDTH) {
-      row={x:0,y:this.h}
-      this.h+=h
-      this.rows.set(h,row)
-      if(this.offline&&this.h*WIDTH*6>this.samples.length) {
-        const f=new Float32Array(Math.max(this.h*WIDTH*6,this.samples.length*2))
-        f.set(this.samples)
-        this.samples=f
-      }
+  // Fit each large chart as low as possible. Tiny parts reserve short
+  // runs in the same skyline instead of a separate row for every height.
+  reserve(w,h) {
+    if(w>WIDTH)throw Error('Irradiance chart wider than the texture')
+    let bestX=0,bestY=Infinity,run=0,y=0
+    const skyline=this.skyline
+    // Once a better candidate is found, any column reaching its base
+    // would prevent improvement. Restart the run after that column.
+    for(let i=0;i<WIDTH;i++){
+      if(skyline[i]>=bestY){run=y=0;continue}
+      y=Math.max(y,skyline[i])
+      if(++run<w)continue
+      bestX=i-w+1
+      bestY=y
+      if(y===0)break
+      while(i>=bestX&&skyline[i]<y)i--
+      run=y=0
     }
-    const start=row.x+row.y*WIDTH
-    row.x+=w
+    skyline.fill(bestY+h,bestX,bestX+w)
+    this.h=Math.max(this.h,bestY+h)
+    if(this.offline&&this.h*WIDTH*6>this.samples.length){
+      const f=new Float32Array(Math.max(this.h*WIDTH*6,this.samples.length*2))
+      f.set(this.samples)
+      this.samples=f
+    }
+    return bestX+bestY*WIDTH
+  }
+  slot(w,h) {
     this.n+=w*h
+    if(h>=8||w>52)return this.reserve(w,h)
+    let row=this.rows.get(h)
+    if(!row||row.left<w) {
+      row={next:this.reserve(256,h),left:256}
+      this.rows.set(h,row)
+    }
+    const start=row.next
+    row.next+=w
+    row.left-=w
     return start
   }
   point(p,n) {
@@ -49,6 +74,7 @@ class IrradianceAtlas {
     }
     const a=this.slot(w,h)
     if(this.offline) {
+      if(step<.007)this.fine.push([a,w,h])
       const o=V(), u=du.clone().normalize(), v=dv.clone().normalize()
       const epsX=Math.min(.0008,du.length()*.12),epsY=Math.min(.0008,dv.length()*.12)
       for(let j=0;j<h;j++) for(let i=0;i<w;i++){
@@ -131,6 +157,7 @@ export class Forge {
     this.current=null
     this.lights=[]
     this.bubbles=[]
+    this.counters=[]
     this.obstacles=[]
     this.signs=new Map()
     this.signRows=new Uint16Array(32)
@@ -214,6 +241,9 @@ export class Forge {
   box(m,x,y,z,w,h,d,r=0,front=null,options={}) {
     if(w<=0||h<=0||d<=0)throw Error('Invalid box '+[w,h,d])
     const center=this.pos(x,y,z),axes=AX.map(a=>a.clone().transformDirection(this.stack))
+    if(m[5]===COUNTER){
+      this.counters.push(corners.map(([s,t])=>this.pos(x+w*(s-.5),y+h/2,z+d*(t-.5))))
+    }
     const b=this.current,seed=(++this.count*.381966)%1
     const half=[w/2,h/2,d/2]
     r=Math.min(r,Math.min(...half)*.98)
@@ -228,7 +258,7 @@ export class Forge {
       const dv=axes[v].clone().multiplyScalar(vs*inner[v]*2)
       const pt=center.clone().addScaledVector(n,half[axis]).addScaledVector(du,-.5).addScaledVector(dv,-.5)
       const art=i===4?front:options[i]
-      const patch=this.atlas.plane(pt,du,dv,n,options.step||.033)
+      const patch=this.atlas.plane(pt,du,dv,n,(i===2&&options.topStep)||options.step||.033)
       const j=b.n,verts=[]
       for(let k=0;k<4;k++){
         const [U,Vv]=corners[k]

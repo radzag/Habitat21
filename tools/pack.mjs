@@ -1,6 +1,7 @@
 import {readFileSync as read, writeFileSync as save} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 const meta=JSON.parse(read('.work/meta.json'))
+meta.photons=JSON.parse(read('.work/photons.json'))
 const raw=read('.work/irradiance.bin')
 if(raw.length!==meta.width*meta.height*4*meta.layers)throw new Error('Bad irradiance dimensions')
 const zipped=gzipSync(raw,{level:6})

@@ -81,7 +81,8 @@ uniform sampler2D uScene,uShafts,uHistory,uDepth;
 uniform vec2 uClip;
 uniform vec3 uEye;
 uniform mat4 uInvVP;
-uniform bool uStill;
+uniform bool uStill,uReproject;
+uniform mat4 uPreviousClip;
 uniform float uHistoryWeight,uAir;
 ${rainGlass}
 float rangeFromDepth(float x){return uClip.x*uClip.y/(uClip.y-x*(uClip.y-uClip.x));}
@@ -106,7 +107,8 @@ void main(){
     weight+=k;
   }
   mist=mist/weight;
-  float dist=rangeFromDepth(texture(uDepth,st).r);
+  float z=texture(uDepth,st).r;
+  float dist=rangeFromDepth(z);
   float ratio=sat(dist/max(.001,center.z*.78));
   c*=exp(-uAir*.014*center.y*ratio);
   vec3 ambient=vec3(.055,.058,.061)*uSky+vec3(.054,.034,.021)*uLamp;
@@ -117,12 +119,37 @@ void main(){
   c+=uPower*vec3(1.,.92,.76)*(.0084*uAir*mist)*ratio*(1.-.674*outside);
   c+=uPower*vec3(.87,.914,.765)*(.00264*uAir*max(0.,center.w))*outside;
   c+=vec3(1.,.559,.249)*uWork*uAir*.237*max(0.,-center.w)*ratio;
-  vec4 info=vec4(c,sq(luma(c)));
+  // The spare half-float stores previous eye depth in walking mode.
+  // Progressive photos use that same channel for the second moment.
+  vec4 info=vec4(c,uStill?sq(luma(c)):dist);
   // Subpixel jitter converges on static parts of the room. Keep a much
   // shorter history on wind-blown leaves and the moving tentacles in glass.
   float reactive=max(outside,smoothstep(1.13,1.44,raw.a));
   float history=uStill?uHistoryWeight:mix(uHistoryWeight,min(.461,uHistoryWeight),reactive);
-  if(history>0.)info=mix(info,texture(uHistory,st),history);
+  if(uReproject){
+    // Previous view-projection times the current inverse, including the
+    // actual subpixel offsets. Reject disocclusions and limit colour
+    // history on rapidly changing specular highlights and moving glass.
+    vec4 clip=uPreviousClip*vec4(st*2.-1.,z*2.-1.,1.);
+    vec2 uv=clip.xy/max(.0001,clip.w)*.5+.5;
+    if(clip.w>0.&&max(abs(uv.x-.5),abs(uv.y-.5))<.4995){
+      vec4 prev=texture(uHistory,uv);
+      float wanted=clip.w*dist;
+      float matchZ=1.-smoothstep(.006,.026,abs(prev.a-wanted)/(.453+wanted));
+      float speed=length((uv-st)*vec2(textureSize(uScene,0)));
+      float gloss=smoothstep(1.015,1.112,raw.a);
+      float response=mix(.694,.318,smoothstep(.86,27.,speed))*(1.-max(.732*reactive,.715*gloss));
+      vec3 difference=prev.rgb-c;
+      float range=.0031+.463*luma(c);
+      float error=luma(abs(difference));
+      float confidence=range/max(error,range);
+      info.rgb+=difference*(response*matchZ*confidence*confidence);
+    }
+  }else if(history>0.){
+    vec4 prev=texture(uHistory,st);
+    info=mix(info,prev,history);
+    if(!uStill)info.a=dist;
+  }
   gl_FragColor=info;
 }
 `

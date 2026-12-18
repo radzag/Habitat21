@@ -1,6 +1,6 @@
 import {pathShader} from './paths.js'
 import {driftGLSL} from '../scene/drift.js'
-import {ROOMS,BIO,TANK,BOUNDS} from '../scene/plan.js'
+import {ROOMS,BIO,BOUNDS} from '../scene/plan.js'
 
 const gl=x=>x.toFixed(5)
 const rect=({x0,z0,x1,z1})=>'vec4('+[x0,z0,x1,z1].map(gl).join(',')+')'
@@ -10,7 +10,7 @@ uniform float uTime,uFrame,uBlend,uLamp,uSky,uDay,uBlinds,uRain,uWet,uFlash;
 uniform float uBio,uWork;
 const vec4 labLimits=${rect(BIO)};
 const vec4 hullLimits=${rect(BOUNDS)};
-const vec2 vesselCenter=vec2(${gl(TANK.x)},${gl(TANK.z)});
+uniform vec3 uWaterCycle;
 bool inside(vec2 p,vec4 b){return all(greaterThanEqual(p,b.xy))&&all(lessThanEqual(p,b.zw));}
 float lampPower(vec3 p){return inside(p.xz,labLimits)?uWork:uLamp;}
 uniform vec3 uSun,uPower;
@@ -47,30 +47,17 @@ vec4 lighting(vec2 p,vec3 world){
   vec4 b=textureLod(uMaps,vec3(addr,1.),0.);
   vec4 c=textureLod(uMaps,vec3(addr,2.),0.);
   vec4 d=textureLod(uMaps,vec3(addr,3.),0.);
-  vec3 bio=textureLod(uMaps,vec3(addr,4.),0.).rgb;
-  vec3 lab=textureLod(uMaps,vec3(addr,5.),0.).rgb;
+  vec4 bio=textureLod(uMaps,vec3(addr,4.),0.);
+  vec4 lab=textureLod(uMaps,vec3(addr,5.),0.);
   a*=a;b*=b;c*=c;d*=d;
   vec3 sky=vec3(a.a,d.a,b.a*1.25);
   vec3 bounced=mix(a.rgb,uBlend>0.?b.rgb:d.rgb,abs(uBlend))/1.65;
   float cover=(1.-smoothstep(-.4,.78,world.z))*smoothstep(-10.2,-7.7,world.z);
   vec3 result=(bounced*uPower+sky*(uSky+uFlash*1.52))*(1.-.72*cover*uBlinds)+4.*c.rgb*uLamp;
-  vec3 wetLight=4.*bio*bio*uBio;
-  if(inside(world.xz,labLimits)&&dot(wetLight,vec3(1.))>.004){
-    // Redistribute only the baked colour arriving from the luminous
-    // medium. Blocking panels and contact shadows stay dark.
-    vec3 q=world-vec3(vesselCenter.x,1.39,vesselCenter.y);
-    vec3 radial=normalize(q+vec3(.0001));
-    vec2 uv=vec2(1.37*radial.x+.712*radial.z+radial.y,radial.y-radial.z*.826)*8.;
-    uv+=.51*q.xz;
-    float time=uTime*.353;
-    vec2 wave=sin(uv.xy*1.231+time)+.531*sin(uv.yx*2.83-time*.89);
-    float a=sin(uv.x*2.91+wave.y*1.67+time);
-    float b=cos(uv.y*2.67+wave.x*1.69-time);
-    float caustic=exp(-19.*sq(a+.85*b+.33*wave.x));
-    float falloff=smoothstep(.486,.775,length(q.xz))*(1.-smoothstep(2.12,3.349,length(q)));
-    wetLight*=1.+falloff*(caustic-.188)*(.406+.294*uBio);
-  }
-  result+=wetLight+4.*lab*lab*uWork;
+  // The actual receivers of the four refracted photon fields carry a
+  // signed cosine/sine pair. Evaluate it with one dot product per hit.
+  float phase=dot(vec3(bio.a,lab.a,1.),uWaterCycle);
+  result+=4.*(bio.rgb*bio.rgb*(uBio*phase)+lab.rgb*lab.rgb*uWork);
   return vec4(result,c.a);
 }
 `
@@ -387,12 +374,25 @@ void main(){
   vec2 uvX=pos.zy,uvY=pos.xz,uvZ=pos.xy;
   vec2 offset=vec2(seed*1.067,seed*4.);
   vec2 uv=weights.x>weights.y&&weights.x>weights.z?uvX:weights.y>weights.z?uvY:uvZ;
-  float wear=texture(uSteel,uvX*.754+offset).r*weights.x
-            +texture(uSteel,uvY*.754+offset).r*weights.y
-            +texture(uSteel,uvZ*.754+offset).r*weights.z;
-  vec3 paint=texture(uPaint,uvX*1.08+offset).rgb*weights.x
-            +texture(uPaint,uvY*1.08+offset).rgb*weights.y
-            +texture(uPaint,uvZ*1.08+offset).rgb*weights.z;
+  // Flat panels have exactly one projection. Do not fetch the other two
+  // anisotropic maps for every wall, tabletop and reflection. Use explicit
+  // gradients so the mip footprint is well-defined along a curved edge.
+  float wear;
+  vec3 paint;
+  vec3 dpdx=dFdx(pos),dpdy=dFdy(pos);
+  if(max(max(weights.x,weights.y),weights.z)==1.){
+    vec2 dx=weights.x==1.?dpdx.zy:weights.y==1.?dpdx.xz:dpdx.xy;
+    vec2 dy=weights.x==1.?dpdy.zy:weights.y==1.?dpdy.xz:dpdy.xy;
+    wear=textureGrad(uSteel,uv*.754+offset,dx*.754,dy*.754).r;
+    paint=textureGrad(uPaint,uv*1.08+offset,dx*1.08,dy*1.08).rgb;
+  }else{
+    wear=textureGrad(uSteel,uvX*.754+offset,dpdx.zy*.754,dpdy.zy*.754).r*weights.x
+        +textureGrad(uSteel,uvY*.754+offset,dpdx.xz*.754,dpdy.xz*.754).r*weights.y
+        +textureGrad(uSteel,uvZ*.754+offset,dpdx.xy*.754,dpdy.xy*.754).r*weights.z;
+    paint=textureGrad(uPaint,uvX*1.08+offset,dpdx.zy*1.08,dpdy.zy*1.08).rgb*weights.x
+        +textureGrad(uPaint,uvY*1.08+offset,dpdx.xz*1.08,dpdy.xz*1.08).rgb*weights.y
+        +textureGrad(uPaint,uvZ*1.08+offset,dpdx.xy*1.08,dpdy.xy*1.08).rgb*weights.z;
+  }
   float scratches=smoothstep(.29,.571,wear);
   vec2 ends=(1.-abs(vST.zw))*abs(vST.xy);
   float edge=vST.x<0.&&vST.x!= -1.?min(ends.x,ends.y):1.;
@@ -474,7 +474,6 @@ void main(){
   if(led)emit*=markings;
   rough=clamp(rough,.106,.977);
   // Screen-space derivatives form the surface gradient of the height field.
-  vec3 dpdx=dFdx(pos),dpdy=dFdy(pos);
   vec3 rx=cross(dpdy,face),ry=cross(face,dpdx);
   float det=dot(dpdx,rx);
   vec3 bump=(dFdx(h)*rx+dFdy(h)*ry)*sign(det)/max(1.e-10,abs(det));
@@ -545,7 +544,9 @@ void main(){
   color+=fres*refl;
   #endif
   color+=emit;
-  gl_FragColor=vec4(min(color,vec3(96.)),1.);
+  // Keep view-dependent polished reflections out of long moving histories.
+  float gloss=(1.-smoothstep(.154,.548,rough))*(.46+.54*metal);
+  gl_FragColor=vec4(min(color,vec3(96.)),1.+.119*gloss);
 }
 `
 export const skyVert=/* glsl */`
