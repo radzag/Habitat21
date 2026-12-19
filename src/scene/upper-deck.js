@@ -51,7 +51,7 @@ function stairs(g){
 
 function floorPanel(g,x0,x1,z0,z1){
   const w=x1-x0,d=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2
-  g.box(M.gunmetal,x,(UPPER.y+CEIL)/2,z,w,UPPER.y-CEIL,d)
+  g.box(M.gunmetal,x,(UPPER.y-.008+CEIL)/2,z,w,UPPER.y-CEIL-.008,d)
   const n=Math.ceil(d/.58)
   for(let i=0;i<n;i++){
     const zz=z0+(i+.5)*d/n
@@ -193,7 +193,7 @@ function modules(g){
   for(const r of ROOMS)g.section(names[r.index],()=>g.at(r.x,0,r.z,[0,r.yaw,0],()=>{
     const d=r.length
     if(r.index!==2){
-      g.box(M.gunmetal,0,-.078,0,4.06,.156,d)
+      g.box(M.gunmetal,0,-.082,0,4.06,.148,d)
       const n=Math.ceil(d/.65)
       for(let i=0;i<n;i++){
         const z=(i+.5)*d/n-d/2
